@@ -10,6 +10,8 @@
 - الصفحة غير مفهرسة، لكنها ليست محمية بتسجيل دخول. رمز قفل المحل وصور المفتاح غير موجودة بالمستودع العام أو بهذه النسخة. تعليمات الدخول الخاصة تبقى عند المسؤول.
 - السيرفر الحالي وملف Docker يقدّمان الدليل تلقائياً؛ لا تحتاج إعدادات جديدة في Railway.
 
+الرابط المباشر: <https://the-backery-production-99c3.up.railway.app/team/> — المشتريات: <https://the-backery-production-99c3.up.railway.app/einkauf/>
+
 تشغيل محلي: `node server/server.mjs` ثم فتح `http://localhost:8080/team/`.
 
 موقع منيو لمحل **the.bakery** بـ Designer Outlet Salzburg.
