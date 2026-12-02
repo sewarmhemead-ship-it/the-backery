@@ -665,6 +665,7 @@
       h('div', { class: 's-head' }, pic(it), h('div', null,
         h('h2', { id: 'sheet-h' }, nameOf(it)), deName(it) ? h('p', null, deName(it)) : null)),
       r ? h('p', { class: 'already' }, `${t('already')}: `, h('b', null, qtyText(r)), [r.by, when(r.upd || r.at)].filter(Boolean).map(x => ` · ${x}`).join('')) : null,
+      S.stock?.[id] ? h('a', { class: 'already stock-note', href: '/lager/#bestand' }, `${t('inStorage')}: `, h('b', null, qtyText(S.stock[id]))) : null,
       r?.nf ? h('p', { class: 'already nf-note' }, h('span', { html: ICON.search }), [t('nfTag'), r.nf.by, when(r.nf.at)].filter(Boolean).join(' · ')) : null,
       h('span', { class: 'lbl' }, t('whenTitle')), seg,
       date ? h('p', { class: 'help' }, t('planInfo', { day: dayName(date), h: planHour() })) : null,

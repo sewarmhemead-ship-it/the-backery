@@ -288,6 +288,17 @@ main { max-width: 1080px; margin-inline: auto; padding-bottom: calc(var(--tabs-h
   box-shadow: 0 0 0 2px var(--surface);
 }
 
+/* Link zur anderen App (Einkauf ↔ Lager), sieht aus wie ein Tab */
+.tabs .tab-link {
+  position: relative; flex: 1; max-width: 220px; min-height: var(--tabs-h);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  font-weight: 600; font-size: 12.5px; color: inherit; line-height: 1.1; text-align: center; text-decoration: none;
+}
+.badge.hot { background: var(--red); }
+
+.stock-note { display: block; background: var(--ice, #DCEFF5); color: var(--ink); text-decoration: none; }
+.stock-note b { color: #1F6F86; }
+
 /* ---------- Unterblatt (Bottom Sheet) ---------- */
 .sheet-wrap { position: fixed; inset: 0; z-index: 50; }
 .backdrop { position: absolute; inset: 0; background: rgba(28, 10, 15, .45); opacity: 0; transition: opacity .2s; }

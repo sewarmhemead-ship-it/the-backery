@@ -340,8 +340,79 @@ test('shops: add, rename, assign, delete; list grouped by shop', async () => {
   assert.equal(s.items.find(i => i.id === 'brot').shop, null);
 });
 
+// ---------------------------------------------------------------- Lager
+const lg = (p, body) => fetch(BASE + '/api/lager' + p, {
+  method: body ? 'POST' : 'GET',
+  headers: { 'x-team-pin': PIN, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+  body: body ? JSON.stringify(body) : undefined,
+});
+const vday = n => new Date(Date.now() + n * 864e5).toLocaleDateString('en-CA', { timeZone: 'Europe/Vienna' });
+
+test('lager: page, PIN, default places', async () => {
+  const page = await fetch(BASE + '/lager/');
+  assert.equal(page.status, 200);
+  assert.match(page.headers.get('content-security-policy'), /default-src 'self'/);
+  assert.equal((await fetch(BASE + '/api/lager/state')).status, 401);
+  const s = await (await lg('/state')).json();
+  assert.equal(s.places.filter(p => p.kind === 'freezer' && p.zone === 'oben').length, 7);
+  assert.equal(s.places.filter(p => p.zone === 'unten').length, 4);
+  assert.ok(s.items.length > 10);
+});
+
+test('lager: put, FEFO take, low → shopping list, waste, fix', async () => {
+  await lg('/cfg', { item: 'falafel', min: 3, target: 10, auto: true });
+  // Einrichten allein setzt nichts auf die Einkaufsliste
+  let ek = await (await api('/state')).json();
+  assert.ok(!ek.requests.some(r => r.st === 'open' && r.item === 'falafel'));
+  await lg('/put', { item: 'falafel', qty: 4, place: 'tk1', exp: vday(10) });
+  await lg('/put', { item: 'falafel', qty: 2, place: 'tk2', exp: vday(1) });
+  let s = await (await lg('/put', { item: 'falafel', qty: 1, place: 'tk2', exp: vday(1) })).json();
+  assert.equal(s.batches.filter(b => b.item === 'falafel').length, 2, 'same place+date merges');
+  // zuerst raus, was zuerst abläuft
+  const r = await (await lg('/take', { item: 'falafel', qty: 4 })).json();
+  assert.deepEqual(r.from.map(f => [f.place, f.qty]), [['tk2', 3], ['tk1', 1]]);
+  assert.deepEqual(r.low, ['falafel']);
+  ek = await (await api('/state')).json();
+  const req = ek.requests.find(x => x.st === 'open' && x.item === 'falafel');
+  assert.equal(req.qty, 7, 'target 10 − 3 left');
+  assert.equal(ek.stock.falafel.qty, 3);
+  assert.ok(r.listed.includes('falafel'));
+  // mehr nehmen als da ist → nur was da ist; leer → 409
+  assert.equal((await (await lg('/take', { item: 'falafel', qty: 50 })).json()).taken, 3);
+  assert.equal((await lg('/take', { item: 'falafel', qty: 1 })).status, 409);
+  // abgelaufen wegwerfen, korrigieren/umlagern
+  s = await (await lg('/put', { item: 'mozzarella', qty: 5, place: 'ks-kueche', exp: vday(-2) })).json();
+  const b = s.batches.find(x => x.item === 'mozzarella');
+  s = await (await lg('/fix', { batch: b.id, qty: 4, place: 'tk3', exp: null })).json();
+  assert.deepEqual(['tk3', 4, null], ['place', 'qty', 'exp'].map(k => s.batches.find(x => x.id === b.id)[k]));
+  s = await (await lg('/waste', { batch: b.id })).json();
+  assert.ok(!s.batches.some(x => x.id === b.id));
+  assert.equal(s.wasteMonth, 1);
+});
+
+test('lager: bought items offered for storing, skip, places', async () => {
+  await api('/need', { method: 'POST', body: { item: 'pasta', qty: 3, unit: 'pkg' } });
+  const ek = await (await api('/state')).json();
+  const id = ek.requests.find(x => x.st === 'open' && x.item === 'pasta').id;
+  await api('/done', { method: 'POST', body: { id } });
+  let s = await (await lg('/state')).json();
+  assert.ok(s.toStore.some(x => x.id === id));
+  s = await (await lg('/put', { item: 'pasta', qty: 3, unit: 'pkg', place: 'regal', req: id })).json();
+  assert.ok(!s.toStore.some(x => x.id === id));
+  // Orte
+  const p = await (await lg('/place', { zone: 'unten', kind: 'fridge' })).json();
+  assert.equal(p.places.find(x => x.id === p.id).n, 5);
+  await lg('/place', { id: p.id, name: 'Getränke' });
+  assert.equal((await lg('/placedel', { id: 'regal' })).status, 409, 'not empty');
+  assert.equal((await lg('/placedel', { id: p.id })).status, 200);
+  assert.equal((await lg('/put', { item: 'pasta', qty: 1, place: 'nope' })).status, 400);
+  assert.equal((await lg('/put', { item: 'pasta', qty: 1, place: 'regal', exp: '2026-02-31' })).status, 400);
+});
+
+
 test('PIN brute force is slowed down', async () => {
   let last;
   for (let i = 0; i < 10; i++) last = (await api('/state', { pin: 'x' + i })).status;
   assert.equal(last, 429);
 });
+

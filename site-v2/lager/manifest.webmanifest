@@ -1,0 +1,12 @@
+{
+  "name": "THE BAKERY · Lager",
+  "short_name": "Lager",
+  "start_url": "/lager/",
+  "scope": "/lager/",
+  "display": "standalone",
+  "background_color": "#EEF4F6",
+  "theme_color": "#730F23",
+  "icons": [
+    { "src": "/assets/img/icon-180.png", "sizes": "180x180", "type": "image/png" }
+  ]
+}

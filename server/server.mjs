@@ -18,6 +18,7 @@ import { CATEGORIES, UNITS, DEFAULT_ITEMS, PUSH_TEXT, LANGS, DEFAULT_SHOPS } fro
 import { loadVapid, sendPush, pushAllowed } from './push.mjs';
 import { buildList, sendMail, mailReady, validEmail } from './mail.mjs';
 import { vienna, addDays, validDay, forecast } from './plan.mjs';
+import { createLager, LagerBad } from './lager.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const STATIC_DIR = path.resolve(process.env.STATIC_DIR || path.join(ROOT, 'site-v2'));
@@ -133,6 +134,7 @@ function state() {
     requests: db.requests.filter(r => r.st === 'open' || r.doneAt > since).map(publicReq),
     boss: db.boss, mail: mailReady(), shops: db.shops,
     plans: db.plans.map(publicReq), today: vienna().day, planHour: PLAN_HOUR,
+    stock: lager.totals(),
     forecast: forecast(db.requests, { skip: new Set(db.requests.filter(r => r.st === 'open').map(r => r.item)) }),
   };
 }
@@ -382,6 +384,18 @@ async function pushTo(sub, payload, urgency) {
   } catch (e) { console.error('push error', e.message); return 0; }
 }
 
+// ---------------------------------------------------------------- Lager (/lager/)
+// Eigene Datei (lager.json), teilt sich Katalog, PIN und Push-Schlüssel mit der Liste.
+const lager = createLager({
+  dataDir: DATA_DIR,
+  items: allItems, itemExists, units: UNITS,
+  openRequest: id => db.requests.find(r => r.st === 'open' && r.item === id),
+  recentDone: since => db.requests.filter(r => r.st === 'done' && r.doneAt > since),
+  need: b => actions.need(b),
+  send: (sub, payload, urgency) => sendPush(vapid, pushSubject(), sub, payload, { urgency }),
+  onChange: () => changed(),
+});
+
 // Neue Einträge kurz sammeln (45 s), dann eine Nachricht. Dringendes sofort.
 let pending = [], pendingTimer = null;
 function queueNotify(r, urgent) {
@@ -596,6 +610,40 @@ async function api(req, res, url) {
   return json(res, 404, { error: 'not found' });
 }
 
+async function jsonBody(req) {
+  if (!String(req.headers['content-type'] || '').includes('application/json')) throw new Bad('json only', 415);
+  let body;
+  try { body = JSON.parse((await readBody(req, MAX_JSON)).toString('utf8') || '{}'); } catch (e) { if (e instanceof Bad) throw e; throw new Bad('bad json'); }
+  if (!body || typeof body !== 'object') throw new Bad('bad json');
+  return body;
+}
+
+const LAGER_ACTIONS = new Set(['put', 'take', 'waste', 'fix', 'cfg', 'place', 'placedel', 'skip', 'tolist', 'subscribe', 'unsubscribe']);
+async function lagerApi(req, res, url) {
+  const p = url.pathname.slice('/api/lager'.length);
+  if (!pinOk(req)) return json(res, 401, { error: 'pin' });
+  const full = () => ({ ...lager.state(db.v), items: allItems(), cats: CATEGORIES, units: UNITS, shopOpen: db.requests.filter(r => r.st === 'open').length });
+  if (p === '/state' && req.method === 'GET') {
+    const v = `${lager.version}.${db.v}`;
+    if (url.searchParams.get('v') === v) return json(res, 200, { v, same: true });
+    return json(res, 200, full());
+  }
+  if (p === '/push/key' && req.method === 'GET') return json(res, 200, { key: vapid.publicKey });
+  if (p === '/push/test' && req.method === 'POST') {
+    const body = await jsonBody(req);
+    return json(res, 200, { status: await lager.testPush(String(body.endpoint || '')) });
+  }
+  const m = p.match(/^\/([a-z]+)$/);
+  if (m && LAGER_ACTIONS.has(m[1]) && req.method === 'POST') {
+    const body = await jsonBody(req);
+    if (m[1] === 'subscribe') rememberOrigin(req);
+    const extra = lager.actions[m[1]](body, req);
+    lager.changed();
+    return json(res, 200, { ...full(), ...(extra || {}) });
+  }
+  return json(res, 404, { error: 'not found' });
+}
+
 // ---------------------------------------------------------------- Website
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
@@ -634,7 +682,7 @@ async function serveStatic(req, res, url) {
   const ext = path.extname(file).toLowerCase();
   const etag = `W/"${st.size.toString(36)}-${Math.floor(st.mtimeMs).toString(36)}"`;
   const inEinkauf = rel.startsWith('/einkauf/');
-  const inTeam = rel.startsWith('/team/');
+  const inTeam = rel.startsWith('/team/') || rel.startsWith('/lager/');
   const headers = {
     'Content-Type': TYPES[ext] || 'application/octet-stream',
     'Cache-Control': ext === '.html' || ext === '.webmanifest' || (inEinkauf && ext !== '.webp') || inTeam ? 'no-cache' : 'public, max-age=3600',
@@ -664,10 +712,12 @@ const server = http.createServer(async (req, res) => {
   try {
     if (url.pathname === '/einkauf') return send(res, 301, '', { Location: '/einkauf/' + url.search });
     if (url.pathname.startsWith('/api/einkauf/') || url.pathname === '/api/einkauf') return await api(req, res, url);
+    if (url.pathname === '/lager') return send(res, 301, '', { Location: '/lager/' + url.search });
+    if (url.pathname.startsWith('/api/lager/')) return await lagerApi(req, res, url);
     return await serveStatic(req, res, url);
   } catch (e) {
     if (res.headersSent) { res.destroy(); return; }
-    if (e instanceof Bad) return json(res, e.code, { error: e.message });
+    if (e instanceof Bad || e instanceof LagerBad) return json(res, e.code, { error: e.message });
     console.error(e);
     return json(res, 500, { error: 'server error' });
   }
