@@ -45,7 +45,7 @@ const EXP_HOUR = 7;                 // tägliche Ablauf-Meldung, Wiener Zeit
 const KEEP_LOG_DAYS = 400;
 const MAX_LOG = 20000, MAX_BATCHES = 3000, MAX_PLACES = 60, MAX_SUBS = 200;
 const TO_STORE_DAYS = 4;            // Gekauftes so lange unter „Einlagern“ anbieten
-const DEFAULT_WARN = 3;             // Tage vor Ablauf warnen
+const DEFAULT_WARN = 7;             // Tage vor Ablauf warnen (eine Woche)
 
 const clean = (x, max) => String(x ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
 const round = n => Math.round(n * 100) / 100;
@@ -177,11 +177,26 @@ export function createLager(deps) {
       .filter(x => x.d <= cfgOf(x.b.item).warn).sort((x, y) => x.d - y.d);
   }
 
+  // Pro Charge genau zwei Meldungen: einmal, wenn die Warnzeit beginnt (Standard 7 Tage
+  // vorher), und einmal, wenn sie abläuft. Danach Ruhe – nicht jeden Tag dieselbe Liste.
+  // Gemerkt wird das an der Charge (sw = Vorwarnung raus, sx = Ablauf raus).
+  function dueNotices(day) {
+    const out = [];
+    for (const b of L.batches) {
+      if (!b.exp) continue;
+      const d = daysBetween(day, b.exp);
+      if (d <= 0) { if (!b.sx) { b.sx = 1; b.sw = 1; out.push({ b, d }); } }
+      else if (d <= cfgOf(b.item).warn && !b.sw) { b.sw = 1; out.push({ b, d }); }
+    }
+    return out.sort((x, y) => x.d - y.d);
+  }
+
   function dailyCheck() {
     const { day, hour } = vienna();
     if (hour < EXP_HOUR || L.lastDaily === day) return;
-    L.lastDaily = day; changed();
-    const list = expiring(day);
+    L.lastDaily = day;
+    const list = dueNotices(day);
+    changed();
     if (!list.length) return;
     for (const s of L.subs.filter(x => x.exp)) {
       const T = LAGER_PUSH[s.lang] || LAGER_PUSH.de;
@@ -260,7 +275,7 @@ export function createLager(deps) {
         if (q !== x.qty) log(x.item, x.place, q - x.qty, x.unit, 'count', by);
         x.qty = q;
       }
-      if (b.exp !== undefined) x.exp = expIn(b.exp);
+      if (b.exp !== undefined) { const e = expIn(b.exp); if (e !== x.exp) { delete x.sw; delete x.sx; } x.exp = e; }
       if (b.place !== undefined && b.place !== x.place) {
         const to = placeIn(b);
         log(x.item, x.place, -x.qty, x.unit, 'move', by); log(x.item, to, x.qty, x.unit, 'move', by);
