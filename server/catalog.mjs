@@ -73,6 +73,7 @@ const I = (id, cat, unit, de, en, it, ar, img = id) => ({ id, cat, unit, img, na
 export const DEFAULT_ITEMS = [
   // Brot & Gebäck
   I('oriental-brot', 'bakery', 'stk', 'Oriental-Brot (Fladen)', 'Oriental flatbread', 'Pane orientale piatto', 'خبز شرقي مسطّح'),
+  I('semmel', 'bakery', 'stk', 'Semmel', 'Bread roll', 'Panino', 'سمل'),
   I('brot', 'bakery', 'stk', 'Brot (verschiedene Sorten)', 'Bread (various kinds)', 'Pane (vari tipi)', 'خبز (أنواع مختلفة)'),
   I('croissant', 'bakery', 'stk', 'Croissants (verschiedene Sorten)', 'Croissants (various kinds)', 'Cornetti (vari tipi)', 'كرواسون (أنواع مختلفة)'),
   I('buttercroissant', 'bakery', 'stk', 'Butter\u00ADcroissant', 'Butter croissant', 'Cornetto al burro', 'كرواسون بالزبدة'),
