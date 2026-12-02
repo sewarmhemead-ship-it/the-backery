@@ -137,6 +137,13 @@
 .meter em { position: absolute; top: -2px; width: 2px; height: 8px; margin-inline-start: -1px; border-radius: 1px; background: var(--ink); opacity: .35; }
 .none.pad { padding: 16px 2px; }
 
+/* ---------- Import ---------- */
+.import-btn { margin-top: 0; }
+.file-in { display: block; width: 100%; margin-top: 6px; font-size: 14px; }
+.imp-out { margin-top: 12px; font-weight: 600; font-size: 14.5px; }
+.imp-done { color: var(--ok); }
+.imp-bad { margin-top: 8px; padding-inline-start: 18px; color: var(--red); font-size: 13.5px; font-weight: 600; }
+
 /* ---------- Blätter ---------- */
 .seg.seg3 { grid-template-columns: repeat(3, 1fr); margin-top: 14px; }
 .seg.seg3 svg { width: 17px; height: 17px; }

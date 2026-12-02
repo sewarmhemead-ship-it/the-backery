@@ -393,7 +393,9 @@
     } else if (!shown.length) box.append(h('p', { class: 'none pad' }, t('notFound')));
     box.append(h('div', { class: 'after' },
       h('button', { type: 'button', class: 'add-btn', onclick: () => openPicker({ mode: 'in', q: query.trim() }) },
-        h('b', { 'aria-hidden': 'true' }, '+'), t('storeItem'))));
+        h('b', { 'aria-hidden': 'true' }, '+'), t('storeItem')),
+      h('button', { type: 'button', class: 'add-btn import-btn', onclick: openImport },
+        h('b', { 'aria-hidden': 'true', html: ICON.in }), t('importBtn'))));
   }
   function stockCard(id) {
     const it = itemById(id), c = cfgOf(id), total = totalOf(id), bs = batchesOf(id);
@@ -875,6 +877,103 @@
         h('button', { type: 'button', class: 'btn primary', onclick: enable }, pushSub ? t('save') : t('notifEnable')),
         pushSub ? h('button', { type: 'button', class: 'btn ghost full', onclick: test }, t('notifTest')) : null,
         pushSub ? h('button', { type: 'button', class: 'btn ghost full', onclick: disable }, t('notifOff')) : null));
+  }
+
+
+  // ---------------------------------------------------------- Import (Tabelle + Fotos)
+  // Eine CSV-Datei (Trennzeichen ; oder ,) mit einer Zeile pro Artikel. Fotos
+  // werden über den Dateinamen zugeordnet (Spalte foto). Legt Artikel im
+  // gemeinsamen Katalog an, lädt Fotos hoch und lagert die Menge ein.
+  function parseCsv(text) {
+    const first = text.split(/\r?\n/, 1)[0] || '';
+    const d = (first.match(/;/g) || []).length >= (first.match(/,/g) || []).length ? ';' : ',';
+    const rows = []; let row = [], cur = '', q = false;
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (q) {
+        if (c === '"' && text[i + 1] === '"') { cur += '"'; i++; }
+        else if (c === '"') q = false;
+        else cur += c;
+      } else if (c === '"') q = true;
+      else if (c === d) { row.push(cur); cur = ''; }
+      else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(cur); rows.push(row); row = []; cur = ''; }
+      else cur += c;
+    }
+    if (cur || row.length) { row.push(cur); rows.push(row); }
+    const head = (rows.shift() || []).map(x => x.trim().toLowerCase());
+    return rows.filter(r => r.some(x => x.trim())).map(r => Object.fromEntries(head.map((k, i) => [k, (r[i] ?? '').trim()])));
+  }
+  // Foto klein und als JPEG (der Server nimmt nur JPEG)
+  async function jpegOf(file) {
+    const bmp = await createImageBitmap(file);
+    const k = Math.min(1, 800 / Math.max(bmp.width, bmp.height));
+    const cv = document.createElement('canvas');
+    cv.width = Math.round(bmp.width * k); cv.height = Math.round(bmp.height * k);
+    cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height);
+    return new Promise((ok, no) => cv.toBlob(b => (b ? ok(b) : no(new Error('photo'))), 'image/jpeg', 0.85));
+  }
+  const validExp = s => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(fromKey(s).getTime());
+
+  function openImport() {
+    const csvIn = h('input', { type: 'file', accept: '.csv,text/csv', class: 'file-in', id: 'imp-csv' });
+    const photoIn = h('input', { type: 'file', accept: 'image/*', multiple: true, class: 'file-in', id: 'imp-photos' });
+    const out = h('div', { class: 'imp-out', role: 'status' });
+    const err = h('p', { class: 'err', role: 'alert' });
+    const go = h('button', { type: 'button', class: 'btn primary' }, h('span', { html: ICON.in }), t('importRun'));
+    async function run() {
+      err.textContent = ''; out.replaceChildren();
+      const f = csvIn.files[0];
+      if (!f) { err.textContent = t('importNoCsv'); return; }
+      const rows = parseCsv(await f.text());
+      const photos = new Map([...photoIn.files].map(x => [x.name.toLowerCase(), x]));
+      const cats = new Set(S.cats.map(c => c.id)), places = new Set(S.places.map(p => p.id));
+      const bad = [];
+      const todo = rows.map((r, i) => ({ r, n: i + 2 })).filter(({ r, n }) => {
+        const name = r.name_de || r.name_en || r.name_it || r.name_ar;
+        const why = !name ? 'name' : !cats.has(r.kategorie) ? 'kategorie' : !S.units[r.einheit] ? 'einheit'
+          : r.ort && !places.has(r.ort) ? 'ort' : r.ablauf && !validExp(r.ablauf) ? 'ablauf' : null;
+        if (why) bad.push(t('importRowErr', { n, why }));
+        return !why;
+      });
+      go.disabled = true;
+      const done = [];
+      for (let k = 0; k < todo.length; k++) {
+        const { r, n } = todo[k];
+        out.textContent = t('importProgress', { i: k + 1, n: todo.length });
+        try {
+          const name = r.name_de || r.name_en || r.name_it || r.name_ar;
+          const made = await call('POST', '/api/einkauf/item', { name, cat: r.kategorie, lang: r.name_de ? 'de' : r.name_en ? 'en' : r.name_it ? 'it' : 'ar' });
+          for (const l of ['de', 'en', 'it', 'ar']) {
+            const v = r['name_' + l];
+            if (v) await call('POST', '/api/einkauf/edit', { id: made.id, name: v, lang: l });
+          }
+          const ph = photos.get((r.foto || '').toLowerCase());
+          if (ph) {
+            const blob = await jpegOf(ph);
+            const res = await fetch('/api/einkauf/photo/' + made.id, { method: 'PUT', headers: { 'x-team-pin': pin, 'Content-Type': 'image/jpeg' }, body: blob });
+            if (!res.ok) throw new Error('photo');
+          }
+          const qty = parseNum(r.menge);
+          if (qty > 0) await post('/put', { item: made.id, qty, unit: r.einheit, place: r.ort || undefined, exp: r.ablauf || null });
+          done.push(name);
+        } catch (e) {
+          if (e.message === 'pin') { go.disabled = false; return; }
+          bad.push(t('importRowErr', { n, why: e.message || 'error' }));
+        }
+      }
+      go.disabled = false;
+      out.replaceChildren(h('p', { class: 'imp-done' }, t('importDone', { n: done.length })));
+      if (bad.length) out.append(h('ul', { class: 'imp-bad' }, bad.map(x => h('li', null, x))));
+      render();
+    }
+    go.addEventListener('click', run);
+    openSheet(
+      h('h2', { class: 's-title', id: 'sheet-h' }, t('importTitle')),
+      h('p', { class: 's-lead' }, t('importLead')),
+      h('label', { class: 'lbl' }, t('importCsv')), csvIn,
+      h('label', { class: 'lbl' }, t('importPhotos')), photoIn, h('p', { class: 'help' }, t('importPhotosHelp')),
+      err, out,
+      h('div', { class: 'actions' }, go));
   }
 
   // ---------------------------------------------------------- Start

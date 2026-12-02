@@ -225,3 +225,37 @@ window.LAGER_I18N = {
     notifIos: 'عالآيفون: أول شي «إضافة إلى الشاشة الرئيسية»، وبعدين افتحه من هونيك.', notifUnsupported: 'هالمتصفح ما بيدعم التنبيهات.',
   },
 };
+
+Object.assign(window.LAGER_I18N.de, {
+  importBtn: 'Tabelle importieren', importTitle: 'Tabelle importieren',
+  importLead: 'Eine CSV-Datei mit allen Artikeln. Fotos werden über den Dateinamen zugeordnet.',
+  importCsv: 'Tabelle (CSV)', importPhotos: 'Fotos', importPhotosHelp: 'Dateiname muss zur Spalte „foto“ in der Tabelle passen.',
+  importRun: 'Jetzt importieren', importNoCsv: 'Bitte zuerst die Tabelle wählen.',
+  importProgress: 'Import … {i} von {n}', importDone: '{n} Artikel importiert.',
+  importRowErr: 'Zeile {n}: {why} – übersprungen',
+});
+Object.assign(window.LAGER_I18N.en, {
+  importBtn: 'Import table', importTitle: 'Import table',
+  importLead: 'One CSV file with all items. Photos are matched by file name.',
+  importCsv: 'Table (CSV)', importPhotos: 'Photos', importPhotosHelp: 'File name must match the “foto” column in the table.',
+  importRun: 'Import now', importNoCsv: 'Please choose the table first.',
+  importProgress: 'Importing … {i} of {n}', importDone: '{n} items imported.',
+  importRowErr: 'Row {n}: {why} – skipped',
+});
+Object.assign(window.LAGER_I18N.it, {
+  importBtn: 'Importa tabella', importTitle: 'Importa tabella',
+  importLead: 'Un file CSV con tutti gli articoli. Le foto vengono abbinate per nome file.',
+  importCsv: 'Tabella (CSV)', importPhotos: 'Foto', importPhotosHelp: 'Il nome file deve corrispondere alla colonna “foto”.',
+  importRun: 'Importa ora', importNoCsv: 'Scegli prima la tabella.',
+  importProgress: 'Importo … {i} di {n}', importDone: '{n} articoli importati.',
+  importRowErr: 'Riga {n}: {why} – saltata',
+});
+Object.assign(window.LAGER_I18N.ar, {
+  importBtn: 'استورد جدول', importTitle: 'استيراد جدول',
+  importLead: 'ملف CSV وحدة فيه كل الأغراض. الصور بتنربط بالاسم تبع الملف.',
+  importCsv: 'الجدول (CSV)', importPhotos: 'الصور', importPhotosHelp: 'اسم الملف لازم يطابق عمود «foto» بالجدول.',
+  importRun: 'استورد هلأ', importNoCsv: 'اختار الجدول أول.',
+  importProgress: 'عم استورد … {i} من {n}', importDone: 'انستوردت {n} غرض.',
+  importRowErr: 'سطر {n}: {why} – انتخطّى',
+});
+
