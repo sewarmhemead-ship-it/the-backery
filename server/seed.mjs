@@ -1,0 +1,75 @@
+// Startbestand fürs Lager aus server/seed/lager-start.csv (+ Fotos in server/seed/fotos).
+// Läuft beim Serverstart, aber nur einmal pro Dateiinhalt (Prüfsumme wird gemerkt),
+// damit ein neuer Deploy den Bestand nicht doppelt einbucht.
+// Spalten: foto;name_de;name_en;name_it;name_ar;kategorie;einheit;ort;menge;ablauf
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+
+export function parseCsv(text) {
+  text = text.replace(/^﻿/, '');
+  const first = text.split(/\r?\n/)[0] || '';
+  const sep = (first.match(/;/g) || []).length >= (first.match(/,/g) || []).length ? ';' : ',';
+  const rows = []; let row = [], cell = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) {
+      if (c === '"' && text[i + 1] === '"') { cell += '"'; i++; }
+      else if (c === '"') q = false;
+      else cell += c;
+    } else if (c === '"') q = true;
+    else if (c === sep) { row.push(cell); cell = ''; }
+    else if (c === '\n' || c === '\r') {
+      if (c === '\r' && text[i + 1] === '\n') i++;
+      row.push(cell); rows.push(row); row = []; cell = '';
+    } else cell += c;
+  }
+  if (cell || row.length) { row.push(cell); rows.push(row); }
+  const head = (rows.shift() || []).map(h => h.trim().toLowerCase());
+  return rows.filter(r => r.some(x => x.trim()))
+    .map(r => Object.fromEntries(head.map((h, i) => [h, (r[i] || '').trim()])));
+}
+
+const norm = s => String(s || '').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim();
+
+// deps: { seedDir, photoDir, db, items(), addItem(row) -> id, setPhoto(id, file), put(body), done() }
+export function applySeed(deps) {
+  const csv = path.join(deps.seedDir, 'lager-start.csv');
+  if (!fs.existsSync(csv)) return null;
+  const text = fs.readFileSync(csv, 'utf8');
+  const sum = crypto.createHash('sha256').update(text).digest('hex').slice(0, 16);
+  if (deps.db.seeds.includes(sum)) return null;
+
+  const rows = parseCsv(text), errors = [];
+  let items = 0, batches = 0;
+  const known = () => {
+    const m = new Map();
+    for (const it of deps.items()) for (const n of Object.values(it.name || {})) if (n) m.set(norm(n), it);
+    return m;
+  };
+  let byName = known();
+  rows.forEach((r, i) => {
+    const line = i + 2;
+    try {
+      const names = ['de', 'en', 'it', 'ar'].map(l => r['name_' + l]).filter(Boolean);
+      if (!names.length) throw new Error('name');
+      let it = names.map(n => byName.get(norm(n))).find(Boolean);
+      if (!it) {
+        const id = deps.addItem(r);
+        const f = r.foto && path.join(deps.seedDir, 'fotos', path.basename(r.foto));
+        if (f && fs.existsSync(f)) deps.setPhoto(id, f);
+        items++;
+        byName = known();
+        it = deps.items().find(x => x.id === id);
+      }
+      const qty = Number(String(r.menge || '').replace(',', '.'));
+      if (qty > 0) {
+        deps.put({ item: it.id, qty, unit: r.einheit || it.unit, place: r.ort || undefined, exp: r.ablauf || null, by: 'Import' });
+        batches++;
+      }
+    } catch (e) { errors.push(`Zeile ${line}: ${e.message}`); }
+  });
+  deps.db.seeds.push(sum);
+  deps.done();
+  return { items, batches, errors };
+}

@@ -19,6 +19,7 @@ import { loadVapid, sendPush, pushAllowed } from './push.mjs';
 import { buildList, sendMail, mailReady, validEmail } from './mail.mjs';
 import { vienna, addDays, validDay, forecast } from './plan.mjs';
 import { createLager, LagerBad } from './lager.mjs';
+import { applySeed } from './seed.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const STATIC_DIR = path.resolve(process.env.STATIC_DIR || path.join(ROOT, 'site-v2'));
@@ -48,7 +49,7 @@ const DEFAULT_IDS = new Set(DEFAULT_ITEMS.map(i => i.id));
 // ---------------------------------------------------------------- Daten
 fs.mkdirSync(PHOTO_DIR, { recursive: true });
 
-function emptyDb() { return { v: 1, custom: [], edits: {}, requests: [], subs: [], lastDaily: '', origin: '', boss: null, plans: [], lastClear: null, shops: DEFAULT_SHOPS.map(s => ({ ...s })) }; }
+function emptyDb() { return { v: 1, custom: [], edits: {}, requests: [], subs: [], lastDaily: '', origin: '', boss: null, plans: [], lastClear: null, shops: DEFAULT_SHOPS.map(s => ({ ...s })), seeds: [] }; }
 
 function loadDb() {
   try {
@@ -65,6 +66,7 @@ function loadDb() {
       boss: raw.boss && typeof raw.boss === 'object' ? raw.boss : null,
       lastClear: raw.lastClear && Array.isArray(raw.lastClear.reqs) ? raw.lastClear : null,
       shops: Array.isArray(raw.shops) ? raw.shops : DEFAULT_SHOPS.map(s => ({ ...s })),
+      seeds: Array.isArray(raw.seeds) ? raw.seeds : [],
     };
   } catch (e) {
     if (e.code !== 'ENOENT') {
@@ -395,6 +397,32 @@ const lager = createLager({
   send: (sub, payload, urgency) => sendPush(vapid, pushSubject(), sub, payload, { urgency }),
   onChange: () => changed(),
 });
+
+// Startbestand aus server/seed einbuchen (einmal pro Dateiinhalt)
+try {
+  const r = process.env.SEED === '0' ? null : applySeed({
+    seedDir: path.join(ROOT, 'server', 'seed'), db,
+    items: allItems,
+    addItem(row) {
+      const names = Object.fromEntries(['de', 'en', 'it', 'ar'].map(l => [l, clean(row['name_' + l], 60)]).filter(([, v]) => v));
+      const cat = CAT_IDS.has(row.kategorie) ? row.kategorie : 'frozen';
+      const unit = UNITS[row.einheit] ? row.einheit : 'stk';
+      if (db.custom.length >= MAX_CUSTOM_ITEMS) throw new Bad('too many items');
+      const it = { id: newId('c-'), cat, unit, img: '_neu', name: names };
+      db.custom.push(it);
+      return it.id;
+    },
+    setPhoto(id, file) {
+      fs.mkdirSync(PHOTO_DIR, { recursive: true });
+      const name = `${id}-${crypto.randomBytes(8).toString('hex')}.jpg`;
+      fs.copyFileSync(file, path.join(PHOTO_DIR, name));
+      (db.edits[id] ||= {}).photo = `/api/einkauf/photo/${name}`;
+    },
+    put: b => lager.actions.put(b),
+    done() { changed(); lager.changed(); },
+  });
+  if (r) console.log(`seed: ${r.items} Artikel neu, ${r.batches} Chargen eingebucht`, r.errors.length ? r.errors : '');
+} catch (e) { console.error('seed failed', e); }
 
 // Neue Einträge kurz sammeln (45 s), dann eine Nachricht. Dringendes sofort.
 let pending = [], pendingTimer = null;

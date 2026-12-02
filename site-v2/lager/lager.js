@@ -936,18 +936,24 @@
         return !why;
       });
       go.disabled = true;
-      const done = [];
+      const done = [], made_ = new Map();
       for (let k = 0; k < todo.length; k++) {
         const { r, n } = todo[k];
         out.textContent = t('importProgress', { i: k + 1, n: todo.length });
         try {
           const name = r.name_de || r.name_en || r.name_it || r.name_ar;
-          const made = await call('POST', '/api/einkauf/item', { name, cat: r.kategorie, lang: r.name_de ? 'de' : r.name_en ? 'en' : r.name_it ? 'it' : 'ar' });
-          for (const l of ['de', 'en', 'it', 'ar']) {
-            const v = r['name_' + l];
-            if (v) await call('POST', '/api/einkauf/edit', { id: made.id, name: v, lang: l });
+          // gleicher Name = gleicher Artikel (auch wenn er in mehreren Geräten liegt)
+          const names = ['de', 'en', 'it', 'ar'].map(l => r['name_' + l]).filter(Boolean).map(norm);
+          const found = made_.get(norm(name)) || S.items.find(it => Object.values(it.name).some(v => names.includes(norm(v))));
+          const made = found ? { id: found.id } : await call('POST', '/api/einkauf/item', { name, cat: r.kategorie, lang: r.name_de ? 'de' : r.name_en ? 'en' : r.name_it ? 'it' : 'ar' });
+          if (!found) {
+            for (const l of ['de', 'en', 'it', 'ar']) {
+              const v = r['name_' + l];
+              if (v) await call('POST', '/api/einkauf/edit', { id: made.id, name: v, lang: l });
+            }
+            names.forEach(n => made_.set(n, made));
           }
-          const ph = photos.get((r.foto || '').toLowerCase());
+          const ph = !found && photos.get((r.foto || '').toLowerCase());
           if (ph) {
             const blob = await jpegOf(ph);
             const res = await fetch('/api/einkauf/photo/' + made.id, { method: 'PUT', headers: { 'x-team-pin': pin, 'Content-Type': 'image/jpeg' }, body: blob });

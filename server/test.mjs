@@ -14,7 +14,7 @@ const PORT = 18000 + Math.floor(Math.random() * 1000);
 const BASE = `http://127.0.0.1:${PORT}`;
 const PIN = '4711';
 let proc;
-const ENV = () => ({ ...process.env, PORT, DATA_DIR: DATA, TEAM_PIN: PIN, RESEND_API_KEY: "test-key", PLAN_HOUR: "0", MAIL_API_URL: `http://127.0.0.1:${mailSrv.address().port}/emails` });
+const ENV = () => ({ ...process.env, PORT, DATA_DIR: DATA, TEAM_PIN: PIN, RESEND_API_KEY: "test-key", PLAN_HOUR: "0", SEED: "0", MAIL_API_URL: `http://127.0.0.1:${mailSrv.address().port}/emails` });
 // falscher Mail-Dienst: merkt sich, was der Server verschicken wollte
 const mails = [];
 const mailSrv = http.createServer((req, res) => {
