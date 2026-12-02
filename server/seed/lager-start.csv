@@ -1,4 +1,4 @@
-foto;name_de;name_en;name_it;name_ar;kategorie;einheit;ort;menge;ablauf
+﻿foto;name_de;name_en;name_it;name_ar;kategorie;einheit;ort;menge;ablauf
 semmel.jpg;Semmel;Bread roll;Panino;سمل;bakery;stk;tk1;20;
 oriental-brot.jpg;Oriental-Brot (Fladen);Oriental flatbread;Pane orientale piatto;خبز شرقي مسطّح;bakery;stk;tk1;40;
 laugenbrezel.jpg;Laugenbrezel;Pretzel;Brezel al lye;بريتزل;frozen;stk;tk1;40;2027-01-29
@@ -73,3 +73,64 @@ schnitzel-karton.jpg;Schnitzel (Karton);Schnitzel (carton);Cotoletta (cartone);�
 hamburger-croissant.jpg;Hamburger-Croissant;Hamburger croissant;Cornetto hamburger;كرواسون هامبرغر;frozen;stk;tk6;30;
 karotten-tk.jpg;Tiefgekühlte Karotten (Beutel);Frozen carrots (bag);Carote surgelate (sacchetto);جزر مجمّد (كيس);frozen;stk;tk6;2;
 schoko-cookies-beutel.jpg;Schoko-Cookies (Beutel);Chocolate cookies (bag);Biscotti al cioccolato (sacchetto);كوكيز شوكولا (كيس);frozen;stk;tk7;1;
+zimtschnecke-tk.jpg;Zimtschnecke TK (Haubis);Cinnamon roll TK;Cinnamon roll surgelato;شنكة قرفة مجمّدة;frozen;stk;tk7;2;
+thai-curry-3321.jpg;Rotes Thai-Curry mit Huhn (2 kg, Art. 3321);Red Thai curry with chicken (2 kg);Curry rosso thai con pollo (2 kg);كاري أحمر تايلندي مع دجاج (2 كغ);frozen;stk;tk7;13;2028-01-22
+chili-con-carne-8308.jpg;Chili con Carne (2 kg, Art. 8308);Chili con carne (2 kg);Chili con carne (2 kg);شيلي كون كارني (2 كغ);frozen;stk;tk7;3;
+linseneintopf-3362.jpg;Orientalischer Linseneintopf (2 kg, Art. 3362);Oriental lentil stew (2 kg);Zuppa di lenticchie orientale (2 kg);حساء عدس شرقي (2 كغ);frozen;stk;tk7;2;2027-07-04
+tomatensauce-3355.jpg;Italienische Tomatensauce (2 kg, Art. 3355);Italian tomato sauce (2 kg);Salsa di pomodoro italiana (2 kg);صلصة طماطم إيطالية (2 كغ);frozen;stk;tk7;3;2027-07-02
+pilz-rahmsauce-3368.jpg;Pilz-Rahmsauce (2 kg, Art. 3368);Mushroom cream sauce (2 kg);Salsa alla panna e funghi (2 kg);صلصة كريمة بالفطر (2 كغ);frozen;stk;tk7;2;2027-09-12
+;Kornspitz;Kornspitz;Kornspitz;كورن شبتس;frozen;stk;tk7;30;
+;Caesar-Chicken (Beutel);Caesar chicken (bag);Pollo Caesar (sacchetto);سيزر شكن (كيس);frozen;stk;tk7;1;
+corianna-chicken.jpg;Corianna Chicken (Beutel);Corianna chicken (bag);Corianna pollo (sacchetto);كوريانا دجاج (كيس);frozen;stk;tk7;3;
+bolognese-3342.jpg;Sauce Bolognese (2 kg, Art. 3342);Bolognese sauce (2 kg);Salsa bolognese (2 kg);صلصة بولونيز (2 كغ);frozen;stk;tk7;10;2027-08-23
+;Falafel (Beutel);Falafel (bag);Falafel (sacchetto);فلافل (كيس);frozen;stk;tk7;1;
+rindersaftschinken-schirnhofer.jpg;Edler Rindersaftschinken (Schirnhofer);Edler Rindersaftschinken (Schirnhofer);Rindersaftschinken (Schirnhofer);لحم بقر مدخن (شيرنهوفر);meat;stk;ks-lager1;2;2026-12-07
+rindersaftschinken-schirnhofer.jpg;Edler Rindersaftschinken (Schirnhofer);Edler Rindersaftschinken (Schirnhofer);Rindersaftschinken (Schirnhofer);لحم بقر مدخن (شيرنهوفر);meat;stk;ks-lager1;4;2026-12-12
+grana-padano-gerieben.jpg;Grana Padano gerieben (1 kg);Grated Grana Padano (1 kg);Grana Padano grattugiato (1 kg);جرانا بادانو مبشور (1 كغ);dairy;stk;ks-lager1;1;2027-01-23
+fruehstuecksschinken-schirnhofer.jpg;Frühstücksschinken (Schirnhofer, ca. 0,5 kg);Breakfast ham (Schirnhofer, approx. 0.5 kg);Prosciutto da colazione (Schirnhofer, ca. 0,5 kg);لحم فطور (شيرنهوفر، ~0.5 كغ);meat;stk;ks-lager1;5;2026-12-13
+chili-rot-18-11.jpg;Chili rot (Sous Fresh, 100 g);Red chili (Sous Fresh, 100 g);Peperoncino rosso (Sous Fresh, 100 g);شيلي أحمر (سوس فريش، 100 غ);veg;stk;ks-lager1;1;2026-11-18
+chili-rot-23-11.jpg;Chili rot (Sous Fresh, 100 g);Red chili (Sous Fresh, 100 g);Peperoncino rosso (Sous Fresh, 100 g);شيلي أحمر (سوس فريش، 100 غ);veg;stk;ks-lager1;1;2026-11-23
+champignon-holzinger.jpg;Champignons (Holzinger, 3 kg);Champignon mushrooms (Holzinger, 3 kg);Funghi champignon (Holzinger, 3 kg);فطر شامبينيون (هولزينغر، 3 كغ);veg;stk;ks-lager1;2;
+salat-festosa.jpg;Salat Festosa (Metro, 700 g);Festosa salad mix (700 g);Insalata Festosa (700 g);سلطة فيستوزا (700 غ);veg;stk;ks-lager1;1;2026-12-05
+zitronen-vinaigrette-fresh-merida.jpg;Frische Zitronen Vinaigrette Fresh Mérida (1 l);Fresh lemon vinaigrette Fresh Mérida (1 l);Vinaigrette al limone fresco Fresh Mérida (1 l);فيناغريت ليمون طازج فريش ميريدا (1 ل);ready;stk;ks-lager1;10;
+rote-beete-vinaigrette-wild-karachi.jpg;Wild Karachi Rote Beete Sesam Vinaigrette (1 l);Wild Karachi beetroot sesame vinaigrette (1 l);Vinaigrette barbabietola e sesamo Wild Karachi (1 l);فيناغريت شمندر وسمسم وايلد كاراتشي (1 ل);ready;stk;ks-lager1;1;
+himbeer-distel-spiky-vienna.jpg;Spiky Vienna Himbeer-Distel Dressing (1 l);Spiky Vienna raspberry-thistle dressing (1 l);Condimento lampone e cardo Spiky Vienna (1 l);تتبيلة توت أحمر وشوك حليب سبايكي فيينا (1 ل);ready;stk;ks-lager1;1;
+caesars-dressing-cleanline.jpg;Frisches Caesars Dressing Cleanline (1 l);Fresh Caesar dressing Cleanline (1 l);Condimento Caesar fresco Cleanline (1 l);صوص سيزر طازج كلين لاين (1 ل);ready;stk;ks-lager1;2;2027-01-25
+korean-bbq-starline.jpg;Fresh Korean BBQ Sauce Starline (850 ml);Fresh Korean BBQ sauce Starline (850 ml);Salsa BBQ coreana fresca Starline (850 ml);صوص باربيكيو كوري طازج ستارلاين (850 مل);ready;stk;ks-lager1;5;2027-03-08
+salatmischung-metro-chef.jpg;Salatmischung Metro Chef (Endivie, Frisée, Radicchio);Salad mix Metro Chef (endive, frisée, radicchio);Insalata mista Metro Chef (indivia, frisée, radicchio);خلطة سلطة ميترو شيف (هندباء، فريسيه، راديكيو);veg;stk;ks-lager1;4;2026-11-28
+red-slaw-kugler.jpg;Red Slaw Kugler (1 kg);Red slaw Kugler (1 kg);Red slaw Kugler (1 kg);كول سلو أحمر كوغلر (1 كغ);veg;stk;ks-lager2;7;2026-11-29
+ravioli-sommertrueffel.jpg;Ravioli mit Sommertrüffel (250 g);Ravioli with summer truffle (250 g);Ravioli al tartufo estivo (250 g);رافيولي بالكمأة الصيفية (250 غ);pantry;stk;ks-lager2;6;2026-12-16
+rote-beete-metro-chef.jpg;Rote Beete gedämpft Metro Chef;Steamed beetroot Metro Chef;Barbabietola cotta al vapore Metro Chef;شمندر مطبوخ بالبخار ميترو شيف;veg;stk;ks-lager2;4;
+vollei-fluessig-metro.jpg;Flüssiges Vollei Metro Chef (1 kg);Liquid whole egg Metro Chef (1 kg);Uovo intero liquido Metro Chef (1 kg);بيض سائل كامل ميترو شيف (1 كغ);dairy;stk;ks-lager2;5;
+brie-aro-200g.jpg;Brie aro (200 g);Brie aro (200 g);Brie aro (200 g);جبنة بري (أرو، 200 غ);dairy;stk;ks-lager2;20;
+mozzarella-galbani-2kg.jpg;Mozzarella Galbani Professionale (Eimer, 2 kg);Mozzarella Galbani Professionale (bucket, 2 kg);Mozzarella Galbani Professionale (secchiello, 2 kg);موزاريلا غالباني بروفيسيونال (دلو، 2 كغ);dairy;stk;ks-lager2;3;
+sesame-sauce-starline-850g.jpg;Fresh Roasted Sesame Sauce (Opt mahl Starline, 850 g);Fresh Roasted Sesame Sauce (Opt mahl Starline, 850 g);Fresh Roasted Sesame Sauce (Opt mahl Starline, 850 g);صوص السمسم المحمّص الطازج (Opt mahl Starline، 850 غ);ready;stk;ks-lager2;7;
+yakisoba-sauce-starline.jpg;Frische Yakisoba Sauce (Opt mahl Starline);Fresh Yakisoba Sauce (Opt mahl Starline);Salsa Yakisoba fresca (Opt mahl Starline);صوص ياكيسوبا الطازج (Opt mahl Starline);ready;stk;ks-lager2;4;
+wasabi-dip-starline.jpg;Fresh Wasabi Dip (Opt mahl Starline);Fresh Wasabi Dip (Opt mahl Starline);Dip al wasabi fresco (Opt mahl Starline);غموس الواسابي الطازج (Opt mahl Starline);ready;stk;ks-lager2;6;
+thai-mango-sauce-starline.jpg;Fresh Thai Mango Sauce (Opt mahl Starline);Fresh Thai Mango Sauce (Opt mahl Starline);Salsa al mango thai fresca (Opt mahl Starline);صوص المانجو التايلندي الطازج (Opt mahl Starline);ready;stk;ks-lager2;6;
+tortellini-verdi-spinaci-buerger.jpg;Tortellini Verdi Formaggio Spinaci (Bürger, 2,5 kg);Tortellini Verdi Formaggio Spinaci (Bürger, 2.5 kg);Tortellini Verdi Formaggio Spinaci (Bürger, 2,5 kg);تورتيليني فيردي فورماجو سبيناتشي (Bürger، 2.5 كغ);frozen;stk;ks-unten1;2;2027-10-14
+chicken-top-table-5kg.jpg;Southern Fried Breaded Chicken Inner Fillet (Top Table, 5 kg);Southern Fried Breaded Chicken Inner Fillet (Top Table, 5 kg);Southern Fried Breaded Chicken Inner Fillet (Top Table, 5 kg);فيليه دجاج مقرمش ساوثرن فرايد (Top Table، 5 كغ);frozen;stk;ks-unten1;1;
+chicken-top-table-5kg-b.jpg;Southern Fried Breaded Chicken Inner Fillet (Top Table, 5 kg);Southern Fried Breaded Chicken Inner Fillet (Top Table, 5 kg);Southern Fried Breaded Chicken Inner Fillet (Top Table, 5 kg);فيليه دجاج مقرمش ساوثرن فرايد (Top Table، 5 كغ);frozen;stk;ks-unten1;1;2027-11-20
+bb-raspberry-yoghurt-muffin.jpg;B&B Raspberry Yoghurt Muffin (12 x 110 g);B&B Raspberry Yoghurt Muffin (12 x 110 g);B&B Raspberry Yoghurt Muffin (12 x 110 g);مافن التوت والزبادي B&B (12 × 110 غ);frozen;stk;ks-unten1;1;2027-08-26
+;Falafel (Karton);Falafel (box);Falafel (scatola);فلافل (صندوق);frozen;stk;ks-unten1;1;
+bindi-torta-della-nonna.jpg;Bigusto Torta della Nonna / Macao Precut 14P (bindi);Bigusto Torta della Nonna / Macao Precut 14P (bindi);Bigusto Torta della Nonna / Macao Precut 14P (bindi);بيغوستو تورتا ديلا نونا / ماكاو (bindi، 14 قطعة);frozen;stk;ks-unten1;1;
+;Schoko-Salzkaramell-Torte (Erlenbacher, 4 x 1 kg);Chocolate Salted Caramel Cake (Erlenbacher, 4 x 1 kg);Torta al cioccolato e caramello salato (Erlenbacher, 4 x 1 kg);كيك شوكولاتة وكراميل مالح (Erlenbacher، 4 × 1 كغ);frozen;stk;ks-unten1;1;2028-03-04
+bb-classic-carrot-cake-10p.jpg;B&B Classic Carrot Cake 10P (1,25 kg);B&B Classic Carrot Cake 10P (1.25 kg);B&B Classic Carrot Cake 10P (1,25 kg);كيك الجزر B&B كلاسيك (10 حصص، 1.25 كغ);frozen;stk;ks-unten1;4;
+pizza.jpg;Pizza;Pizza;Pizza;بيتزا;frozen;stk;ks-unten1;8;
+;Kornspitz;Kornspitz;Kornspitz;كورن شبتس;frozen;stk;ks-unten2;40;
+eisbeutel.jpg;Eis (Beutel);Ice bag;Sacchetto di ghiaccio;كيس ثلج;frozen;stk;ks-unten2;2;
+pfalzgraf-blueberry-cheesecake.jpg;Blueberry Cheesecake (Pfalzgraf, 1,7 kg, 12 Port.);Blueberry Cheesecake (Pfalzgraf, 1.7 kg, 12 portions);Cheesecake ai mirtilli (Pfalzgraf, 1,7 kg, 12 porzioni);تشيز كيك التوت الأزرق (Pfalzgraf، 1.7 كغ، 12 حصة);frozen;stk;ks-unten2;3;
+erlenbacher-chocolate-raspberry-cake.jpg;Chocolate-Raspberry-Cake (Erlenbacher, 1,2 kg, 12 Port.);Chocolate-Raspberry-Cake (Erlenbacher, 1.2 kg, 12 portions);Torta al cioccolato e lamponi (Erlenbacher, 1,2 kg, 12 porzioni);كيك الشوكولاتة والتوت الأحمر (Erlenbacher، 1.2 كغ، 12 حصة);frozen;stk;ks-unten2;3;
+pfalzgraf-kaese-sahnetorte-630.jpg;Käse-Sahnetorte (Pfalzgraf, Art. 630, 1,8 kg);Cream Cheese Gateau (Pfalzgraf, Art. 630, 1.8 kg);Torta al formaggio (Pfalzgraf, Art. 630, 1,8 kg);كيكة الجبنة بالكريمة (Pfalzgraf، Art. 630، 1.8 كغ);frozen;stk;ks-unten2;3;
+mozzarella-brot.jpg;Mozzarella-Brot;Mozzarella bread;Pane alla mozzarella;خبز بالموتزريلا;frozen;stk;ks-unten3;90;
+;Schinken natur;Plain ham;Prosciutto cotto naturale;شنكا سادة;frozen;stk;ks-unten3;30;
+rotta-pita.jpg;Rotta-Pita-Brot;Rotta pita bread;Pane pita rotta;خبز روتا بيتا;frozen;stk;ks-unten3;30;
+zimtschnecke-tk.jpg;Zimtschnecke TK (Haubis);Cinnamon roll TK;Cinnamon roll surgelato;شنكة قرفة مجمّدة;frozen;stk;ks-unten3;60;
+erlenbacher-rahm-kaese-kuchen.jpg;Erlenbacher Rahm-Käse-Kuchen (Art. 39000796);Erlenbacher cream cheesecake (Art. 39000796);Erlenbacher cheesecake panna e formaggio (art. 39000796);كيكة جبنة بالقشطة (Erlenbacher);frozen;stk;ks-unten4;2;
+corianna-chicken.jpg;Corianna Chicken (Beutel);Corianna chicken (bag);Corianna pollo (sacchetto);كوريانا دجاج (كيس);frozen;stk;ks-unten4;2;
+pistazien-croissant.jpg;Pistazien-Croissant;Pistachio croissant;Cornetto al pistacchio;كرواسون فستق حلبي;frozen;stk;ks-unten4;100;
+schoko-croissant.jpg;Schoko-Croissant;Chocolate croissant;Cornetto al cioccolato;كرواسون شوكولا;frozen;stk;ks-unten4;70;
+mini-boerek.jpg;Mini-Börek;Mini börek;Mini börek;بوريك صغير;frozen;stk;ks-unten4;100;
+croissant.jpg;Croissant;Croissant;Cornetto;كرواسون عادي;frozen;stk;ks-unten4;50;
+karotten-tk.jpg;Tiefgekühlte Karotten (Beutel);Frozen carrots (bag);Carote surgelate (sacchetto);جزر مجمّد (كيس);frozen;stk;ks-unten4;2;
+tortellini-verdi-spinaci-buerger.jpg;Tortellini Verdi Formaggio Spinaci (Bürger, 2,5 kg);Tortellini Verdi Formaggio Spinaci (Bürger, 2.5 kg);Tortellini Verdi Formaggio Spinaci (Bürger, 2,5 kg);تورتيليني فيردي فورماجو سبيناتشي (Bürger، 2.5 كغ);frozen;stk;ks-unten4;1;2027-10-14

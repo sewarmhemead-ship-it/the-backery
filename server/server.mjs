@@ -418,6 +418,7 @@ try {
       fs.copyFileSync(file, path.join(PHOTO_DIR, name));
       (db.edits[id] ||= {}).photo = `/api/einkauf/photo/${name}`;
     },
+    reset: () => lager.resetStock(),
     put: b => lager.actions.put(b),
     done() { changed(); lager.changed(); },
   });

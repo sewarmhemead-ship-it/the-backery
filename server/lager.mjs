@@ -381,5 +381,8 @@ export function createLager(deps) {
     return pushTo(s, { title: T.title, body: T.test, url: '/lager/', tag: 'lager-test' }, 'high');
   }
 
-  return { actions, state, totals, changed, testPush, get version() { return L.v; } };
+  // Inventur: Bestand auf null, Orte/Einstellungen/Abos bleiben
+  function resetStock() { L.batches = []; L.low = {}; }
+
+  return { actions, state, totals, changed, resetStock, testPush, get version() { return L.v; } };
 }

@@ -1,6 +1,8 @@
 // Startbestand fürs Lager aus server/seed/lager-start.csv (+ Fotos in server/seed/fotos).
 // Läuft beim Serverstart, aber nur einmal pro Dateiinhalt (Prüfsumme wird gemerkt),
 // damit ein neuer Deploy den Bestand nicht doppelt einbucht.
+// Die Datei ist eine komplette Inventur: eine NEUE Fassung setzt den Bestand
+// erst auf null (alle Chargen weg, Artikel und Orte bleiben) und bucht dann neu ein.
 // Spalten: foto;name_de;name_en;name_it;name_ar;kategorie;einheit;ort;menge;ablauf
 import fs from 'node:fs';
 import path from 'node:path';
@@ -32,7 +34,7 @@ export function parseCsv(text) {
 
 const norm = s => String(s || '').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim();
 
-// deps: { seedDir, photoDir, db, items(), addItem(row) -> id, setPhoto(id, file), put(body), done() }
+// deps: { seedDir, photoDir, db, items(), addItem(row) -> id, setPhoto(id, file), reset(), put(body), done() }
 export function applySeed(deps) {
   const csv = path.join(deps.seedDir, 'lager-start.csv');
   if (!fs.existsSync(csv)) return null;
@@ -41,6 +43,7 @@ export function applySeed(deps) {
   if (deps.db.seeds.includes(sum)) return null;
 
   const rows = parseCsv(text), errors = [];
+  deps.reset?.();
   let items = 0, batches = 0;
   const known = () => {
     const m = new Map();
