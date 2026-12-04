@@ -19,7 +19,8 @@ import { loadVapid, sendPush, pushAllowed } from './push.mjs';
 import { buildList, sendMail, mailReady, validEmail } from './mail.mjs';
 import { vienna, addDays, validDay, forecast } from './plan.mjs';
 import { createLager, LagerBad } from './lager.mjs';
-import { applySeed } from './seed.mjs';
+import { applySeed, applyCodes } from './seed.mjs';
+import { aiReady, readInvoice } from './invoice.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const STATIC_DIR = path.resolve(process.env.STATIC_DIR || path.join(ROOT, 'site-v2'));
@@ -423,6 +424,10 @@ try {
     done() { changed(); lager.changed(); },
   });
   if (r) console.log(`seed: ${r.items} Artikel neu, ${r.batches} Chargen eingebucht`, r.errors.length ? r.errors : '');
+  if (process.env.SEED !== '0') {
+    const n = applyCodes({ seedDir: path.join(ROOT, 'server', 'seed'), items: allItems, seedCode: (c, i, p) => lager.seedCode(c, i, p) });
+    if (n) { lager.changed(); console.log(`seed: ${n} Barcodes verknüpft`); }
+  }
 } catch (e) { console.error('seed failed', e); }
 
 // Neue Einträge kurz sammeln (45 s), dann eine Nachricht. Dringendes sofort.
@@ -647,17 +652,39 @@ async function jsonBody(req) {
   return body;
 }
 
-const LAGER_ACTIONS = new Set(['put', 'take', 'waste', 'fix', 'cfg', 'place', 'placedel', 'skip', 'tolist', 'subscribe', 'unsubscribe']);
+const LAGER_ACTIONS = new Set(['put', 'take', 'waste', 'fix', 'cfg', 'place', 'placedel', 'skip', 'tolist', 'subscribe', 'unsubscribe',
+  'link', 'unlink', 'dlvmap', 'dlvdone', 'dlvclose', 'dlvdel']);
+const MAX_INVOICE = 12 * 1024 * 1024;
+let lastInvoice = 0, invoicesToday = { day: '', n: 0 };
 async function lagerApi(req, res, url) {
   const p = url.pathname.slice('/api/lager'.length);
   if (!pinOk(req)) return json(res, 401, { error: 'pin' });
-  const full = () => ({ ...lager.state(db.v), items: allItems(), cats: CATEGORIES, units: UNITS, shopOpen: db.requests.filter(r => r.st === 'open').length });
+  const full = () => ({ ...lager.state(db.v), items: allItems(), cats: CATEGORIES, units: UNITS, shopOpen: db.requests.filter(r => r.st === 'open').length, ai: aiReady() });
   if (p === '/state' && req.method === 'GET') {
     const v = `${lager.version}.${db.v}`;
     if (url.searchParams.get('v') === v) return json(res, 200, { v, same: true });
     return json(res, 200, full());
   }
   if (p === '/push/key' && req.method === 'GET') return json(res, 200, { key: vapid.publicKey });
+  // Lieferschein-Foto → KI liest die Zeilen → neue Lieferung zum Abhaken/Scannen
+  if (p === '/invoice' && req.method === 'POST') {
+    if (!aiReady()) throw new Bad('ai off', 503);
+    if (!String(req.headers['content-type'] || '').includes('application/json')) throw new Bad('json only', 415);
+    let body;
+    try { body = JSON.parse((await readBody(req, MAX_INVOICE)).toString('utf8')); } catch (e) { if (e instanceof Bad) throw e; throw new Bad('bad json'); }
+    const imgs = Array.isArray(body?.images) ? body.images.slice(0, 4).map(String) : [];
+    if (!imgs.length || imgs.some(x => !/^\/9j\/[A-Za-z0-9+/=]+$/.test(x))) throw new Bad('jpeg only');
+    const day = new Date().toISOString().slice(0, 10);
+    if (invoicesToday.day !== day) invoicesToday = { day, n: 0 };
+    if (Date.now() - lastInvoice < 5e3 || invoicesToday.n >= 80) throw new Bad('too fast', 429);
+    lastInvoice = Date.now(); invoicesToday.n++;
+    const items = allItems().map(i => ({ id: i.id, name: i.name.de || Object.values(i.name)[0] }));
+    let parsed;
+    try { parsed = await readInvoice(imgs, items); } catch (e) { console.error('invoice', e.message); throw new Bad('ai failed', 502); }
+    const d = lager.addDelivery(parsed, body.by);
+    lager.changed();
+    return json(res, 200, { ...full(), dlvId: d.id });
+  }
   if (p === '/push/test' && req.method === 'POST') {
     const body = await jsonBody(req);
     return json(res, 200, { status: await lager.testPush(String(body.endpoint || '')) });

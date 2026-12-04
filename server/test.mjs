@@ -14,7 +14,7 @@ const PORT = 18000 + Math.floor(Math.random() * 1000);
 const BASE = `http://127.0.0.1:${PORT}`;
 const PIN = '4711';
 let proc;
-const ENV = () => ({ ...process.env, PORT, DATA_DIR: DATA, TEAM_PIN: PIN, RESEND_API_KEY: "test-key", PLAN_HOUR: "0", SEED: "0", MAIL_API_URL: `http://127.0.0.1:${mailSrv.address().port}/emails` });
+const ENV = () => ({ ...process.env, PORT, DATA_DIR: DATA, TEAM_PIN: PIN, RESEND_API_KEY: "test-key", PLAN_HOUR: "0", SEED: "0", MAIL_API_URL: `http://127.0.0.1:${mailSrv.address().port}/emails`, ANTHROPIC_API_KEY: "test-ai", ANTHROPIC_API_URL: `http://127.0.0.1:${aiSrv.address().port}/v1/messages` });
 // falscher Mail-Dienst: merkt sich, was der Server verschicken wollte
 const mails = [];
 const mailSrv = http.createServer((req, res) => {
@@ -29,8 +29,26 @@ const api = (p, { method = 'GET', body, pin = PIN, raw, type } = {}) => fetch(BA
   body: raw ?? (body ? JSON.stringify(body) : undefined),
 });
 
+// falsche KI: gibt einen gelesenen Lieferschein zurück und merkt sich die Anfrage
+const aiCalls = [];
+const aiSrv = http.createServer((req, res) => {
+  let b = '';
+  req.on('data', c => { b += c; });
+  req.on('end', () => {
+    aiCalls.push({ key: req.headers['x-api-key'], ...JSON.parse(b) });
+    const out = { supplier: 'CHEFS CULINAR GmbH', number: '9400001175', date: '2026-11-29', lines: [
+      { art: '60159187', ean: '', name: 'TK Bindi Rodrigo Bosco 50x95g', qty: 2, unit: 'KT', pack: '50x95g', guess: 'falafel' },
+      { art: '14366994', ean: '4337182041184', name: 'O+G Tomaten Scheiben 2kg', qty: 8, unit: 'KG', pack: '2kg', guess: '' },
+      { art: '', ean: '', name: '', qty: 1 },
+    ] };
+    res.setHeader('Content-Type', 'application/json');
+    res.end(JSON.stringify({ content: [{ type: 'text', text: 'Hier:\n```json\n' + JSON.stringify(out) + '\n```' }] }));
+  });
+});
+
 before(async () => {
   await new Promise(r => mailSrv.listen(0, '127.0.0.1', r));
+  await new Promise(r => aiSrv.listen(0, '127.0.0.1', r));
   proc = spawn(process.execPath, [path.join(here, 'server.mjs')], { env: ENV(), stdio: 'pipe' });
   for (let i = 0; i < 50; i++) {
     try { if ((await fetch(BASE + '/api/einkauf/ping')).ok) return; } catch { /* startet noch */ }
@@ -38,7 +56,7 @@ before(async () => {
   }
   throw new Error('server did not start');
 });
-after(() => { mailSrv.close(); proc.kill(); fs.rmSync(DATA, { recursive: true, force: true }); });
+after(() => { mailSrv.close(); aiSrv.close(); proc.kill(); fs.rmSync(DATA, { recursive: true, force: true }); });
 
 test('website still served', async () => {
   const r = await fetch(BASE + '/');
@@ -409,6 +427,53 @@ test('lager: bought items offered for storing, skip, places', async () => {
   assert.equal((await lg('/put', { item: 'pasta', qty: 1, place: 'regal', exp: '2026-02-31' })).status, 400);
 });
 
+
+test('lager: barcodes and delivery note read by AI', async () => {
+  // Barcode verknüpfen (Karton = 12 Stück), eigener Sticker, ungültig
+  let s = await (await lg('/link', { code: '4002197002054', item: 'falafel', per: 12 })).json();
+  assert.deepEqual(s.codes['4002197002054'], { item: 'falafel', per: 12 });
+  assert.equal((await lg('/link', { code: 'TB:pasta', item: 'pasta' })).status, 200);
+  assert.equal((await lg('/link', { code: '<x>', item: 'pasta' })).status, 400);
+  assert.equal((await lg('/link', { code: '12345678', item: 'nope' })).status, 400);
+  s = await (await lg('/unlink', { code: 'TB:pasta' })).json();
+  assert.ok(!s.codes['TB:pasta']);
+  assert.equal(s.ai, true);
+
+  const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]).toString('base64');
+  const inv = body => fetch(BASE + '/api/lager/invoice', { method: 'POST', headers: { 'x-team-pin': PIN, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  assert.equal((await inv({ images: ['abc'] })).status, 400);
+  let r = await inv({ images: [jpeg], by: 'Test' });
+  assert.equal(r.status, 200);
+  s = await r.json();
+  const call = aiCalls.at(-1);
+  assert.equal(call.key, 'test-ai');
+  assert.equal(call.messages[0].content[0].source.data, jpeg);
+  assert.match(call.messages[0].content.at(-1).text, /falafel\|/, 'catalog sent along');
+  let d = s.dlv.find(x => x.id === s.dlvId);
+  assert.equal(d.supplier, 'CHEFS CULINAR GmbH');
+  assert.equal(d.lines.length, 2, 'empty line dropped');
+  assert.equal(d.lines[0].guess, 'falafel');
+  assert.equal(d.lines[0].item, null);
+  assert.equal(d.lines[1].item, null);
+  assert.equal((await inv({ images: [jpeg] })).status, 429, 'not twice in a row');
+
+  // zuordnen → merkt sich Lieferant+Artikelnummer und EAN
+  s = await (await lg('/dlvmap', { dlv: d.id, line: 0, item: 'falafel' })).json();
+  s = await (await lg('/dlvmap', { dlv: d.id, line: 1, item: 'mozzarella' })).json();
+  assert.deepEqual(s.codes['4337182041184'], { item: 'mozzarella', per: 1 });
+  s = await (await lg('/dlvdone', { dlv: d.id, line: 0 })).json();
+  assert.equal(s.dlv.find(x => x.id === d.id).lines[0].done, true);
+  s = await (await lg('/dlvclose', { dlv: d.id })).json();
+  assert.equal(s.dlv.find(x => x.id === d.id).open, false);
+
+  // nächste Lieferung vom selben Lieferanten: gleich zugeordnet
+  await new Promise(res => setTimeout(res, 5100));
+  s = await (await inv({ images: [jpeg, jpeg] })).json();
+  d = s.dlv.find(x => x.id === s.dlvId);
+  assert.deepEqual(d.lines.map(x => x.item), ['falafel', 'mozzarella']);
+  s = await (await lg('/dlvdel', { dlv: d.id })).json();
+  assert.ok(!s.dlv.some(x => x.id === d.id));
+});
 
 test('PIN brute force is slowed down', async () => {
   let last;

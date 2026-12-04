@@ -23,6 +23,9 @@ export const ZONES = [
   { id: 'unten', name: { de: 'Unten', en: 'Downstairs', it: 'Sotto', ar: 'تحت' } },
 ];
 export const KINDS = ['freezer', 'fridge', 'shelf'];
+// Lieferant als Schlüssel: „CHEFS CULINAR GmbH“ → „chefsculinar“
+export const supKey = s => String(s || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
+  .replace(/\b(gmbh|ag|kg|co|e\.?u\.?|cash|carry|osterreich|oesterreich|austria)\b/g, '').replace(/[^a-z0-9]/g, '').slice(0, 24);
 
 // Startaufstellung. Im Laden änderbar (Orte bearbeiten), das hier ist nur der Anfang.
 const DEFAULT_PLACES = [
@@ -45,6 +48,7 @@ const EXP_HOUR = 7;                 // tägliche Ablauf-Meldung, Wiener Zeit
 const KEEP_LOG_DAYS = 400;
 const MAX_LOG = 20000, MAX_BATCHES = 3000, MAX_PLACES = 60, MAX_SUBS = 200;
 const TO_STORE_DAYS = 4;            // Gekauftes so lange unter „Einlagern“ anbieten
+const MAX_CODES = 5000, MAX_DLV = 60;
 const DEFAULT_WARN = 7;             // Tage vor Ablauf warnen (eine Woche)
 
 const clean = (x, max) => String(x ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
@@ -72,7 +76,7 @@ const daysBetween = (a, b) => Math.round((Date.parse(b + 'T00:00:00Z') - Date.pa
  */
 export function createLager(deps) {
   const FILE = path.join(deps.dataDir, 'lager.json');
-  const empty = () => ({ v: 1, places: DEFAULT_PLACES.map(p => ({ ...p })), cfg: {}, batches: [], log: [], stored: [], subs: [], lastDaily: '', low: {} });
+  const empty = () => ({ v: 1, places: DEFAULT_PLACES.map(p => ({ ...p })), cfg: {}, batches: [], log: [], stored: [], subs: [], lastDaily: '', low: {}, codes: {}, sup: {}, dlv: [] });
 
   function load() {
     try {
@@ -218,6 +222,14 @@ export function createLager(deps) {
     return s;
   }
   const batchIn = b => { const x = L.batches.find(y => y.id === b.batch); if (!x) throw new Bad('not found', 404); return x; };
+  // EAN von der Packung oder eigener Sticker „TB:<artikel>“
+  function codeIn(x) {
+    const c = String(x ?? '').trim();
+    if (!/^[0-9A-Za-z:._-]{3,64}$/.test(c)) throw new Bad('bad code');
+    return c;
+  }
+  const dlvIn = b => { const d = L.dlv.find(x => x.id === b.dlv); if (!d) throw new Bad('not found', 404); return d; };
+  const lineIn = (d, b) => { const ln = d.lines.find(x => x.i === Number(b.line)); if (!ln) throw new Bad('not found', 404); return ln; };
 
   // ---------------------------------------------------------- Aktionen
   const actions = {
@@ -356,7 +368,50 @@ export function createLager(deps) {
       const endpoint = String(b.endpoint || ''), dev = clean(b.dev, 40);
       L.subs = L.subs.filter(x => x.endpoint !== endpoint && (!dev || x.dev !== dev));
     },
+
+    // ---------- Barcodes: Code einmal einem Artikel zuordnen, danach erkennt ihn jedes Handy.
+    // per = wie viele Einheiten ein Scan bedeutet (Karton mit 12 Stück → 12)
+    link(b) {
+      const code = codeIn(b.code), item = itemIn(b);
+      const per = b.per === undefined ? 1 : qtyOf(b.per); if (!per) throw new Bad('bad qty');
+      if (!L.codes[code] && Object.keys(L.codes).length >= MAX_CODES) throw new Bad('too many codes');
+      L.codes[code] = { item, per, at: Date.now(), by: clean(b.by, 40) };
+    },
+    unlink(b) { delete L.codes[codeIn(b.code)]; },
+
+    // ---------- Lieferungen (aus dem Lieferschein-Foto)
+    // Zeile einem Artikel zuordnen. Merkt sich Lieferant+Artikelnummer und EAN,
+    // damit die nächste Lieferung von selbst passt.
+    dlvmap(b) {
+      const d = dlvIn(b), ln = lineIn(d, b);
+      if (b.item === null) { ln.item = null; return; }
+      const item = itemIn(b);
+      ln.item = item; ln.guess = null;
+      if (ln.art && d.skey) L.sup[`${d.skey}:${ln.art}`] = item;
+      if (ln.ean && !L.codes[ln.ean] && Object.keys(L.codes).length < MAX_CODES) L.codes[ln.ean] = { item, per: 1, at: Date.now(), by: clean(b.by, 40) };
+    },
+    dlvdone(b) { const d = dlvIn(b), ln = lineIn(d, b); ln.done = b.done !== false; ln.by = clean(b.by, 40); },
+    dlvclose(b) { const d = dlvIn(b); d.open = b.open === true; },
+    dlvdel(b) { const d = dlvIn(b); L.dlv = L.dlv.filter(x => x !== d); },
   };
+
+  // Gelesener Lieferschein → neue Lieferung. Bekannte Zeilen werden gleich zugeordnet.
+  function addDelivery(r, by) {
+    const supplier = clean(r.supplier, 60);
+    const skey = supKey(supplier);
+    const known = id => (id && deps.itemExists(id) ? id : null);
+    const lines = (Array.isArray(r.lines) ? r.lines : []).slice(0, 80).map((x, i) => {
+      const art = clean(x.art, 30).replace(/\s+/g, ''), ean = /^\d{8,14}$/.test(String(x.ean || '').trim()) ? String(x.ean).trim() : '';
+      const item = known(L.codes[ean]?.item) || known(skey && art ? L.sup[`${skey}:${art}`] : null);
+      return { i, art, ean, name: clean(x.name, 80), qty: qtyOf(x.qty) || null, unit: clean(x.unit, 12), pack: clean(x.pack, 40),
+        item, guess: item ? null : known(clean(x.guess, 40)), done: false };
+    }).filter(x => x.name);
+    const d = { id: newId('d'), at: Date.now(), by: clean(by, 40), supplier, skey, number: clean(r.number, 30),
+      date: validDay(String(r.date || '')) ? r.date : null, lines, open: true };
+    L.dlv.unshift(d);
+    L.dlv = L.dlv.slice(0, MAX_DLV);
+    return d;
+  }
 
   // ---------------------------------------------------------- Für die Apps
   function state(einkaufV) {
@@ -377,6 +432,8 @@ export function createLager(deps) {
       use30: L.log.filter(x => x.why === 'out' && x.at > Date.now() - 30 * 864e5)
         .reduce((m, x) => { m[x.item] = round((m[x.item] || 0) - x.d); return m; }, {}),
       wasteMonth: L.log.filter(x => x.why === 'waste' && x.at >= monthStart).length,
+      codes: Object.fromEntries(Object.entries(L.codes).filter(([, c]) => deps.itemExists(c.item)).map(([k, c]) => [k, { item: c.item, per: c.per }])),
+      dlv: L.dlv.filter(d => d.open || d.at > Date.now() - 14 * 864e5).map(({ skey, ...d }) => d),
     };
   }
   // Kurzfassung für die Einkaufsliste: { item: { qty, unit } }
@@ -399,5 +456,11 @@ export function createLager(deps) {
   // Inventur: Bestand auf null, Orte/Einstellungen/Abos bleiben
   function resetStock() { L.batches = []; L.low = {}; }
 
-  return { actions, state, totals, changed, resetStock, testPush, get version() { return L.v; } };
+  function seedCode(code, item, per) {
+    if (L.codes[code] || !deps.itemExists(item) || !/^\d{8,14}$/.test(code)) return false;
+    L.codes[code] = { item, per, at: Date.now(), by: 'Import' };
+    return true;
+  }
+
+  return { actions, state, totals, changed, resetStock, addDelivery, seedCode, testPush, get version() { return L.v; } };
 }

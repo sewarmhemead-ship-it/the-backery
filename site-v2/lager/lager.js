@@ -69,6 +69,8 @@
     gear: svg('<circle cx="12" cy="12" r="3"/><path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6"/>'),
     edit: svg('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>'),
     box: svg('<path d="M3.5 7.5 12 3l8.5 4.5v9L12 21l-8.5-4.5z"/><path d="M3.5 7.5 12 12l8.5-4.5M12 12v9"/>'),
+    scan: svg('<path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3"/><path d="M7 8v8M10 8v8M13.5 8v8M17 8v8"/>'),
+    note: svg('<path d="M6 2.5h8.5L19 7v14.5H6z"/><path d="M14 2.5V7h5M9 11h7M9 14.5h7M9 18h4"/>'),
     cal: svg('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>'),
   };
   const KIND_ICON = { freezer: ICON.snow, fridge: ICON.fridge, shelf: ICON.shelf };
@@ -231,6 +233,9 @@
     who.setAttribute('aria-label', me ? `${me} · ${t('change')}` : t('whoAreYou'));
     $('#do-in .do-ico').innerHTML = ICON.in;
     $('#do-out .do-ico').innerHTML = ICON.out;
+    $('#do-scan .do-ico').innerHTML = ICON.scan;
+    $('#do-note .do-ico').innerHTML = ICON.note;
+    $('#do-note').hidden = !S.ai;
     renderBell();
   }
 
@@ -249,6 +254,9 @@
       sum('sumSoon', a.soon.length, 'gold', 'sec-soon'),
       sum('sumLow', a.low.length, 'brand', 'sec-low'),
       sum('sumStore', a.toStore.length, 'sky', 'sec-store')));
+
+    const openDl = (S.dlv || []).filter(d => d.open);
+    if (openDl.length) box.append(section('sec-dlv', ICON.note, t('secDlv'), t('secDlvLead'), openDl.map(dlvRow)));
 
     if (!n) {
       const any = S.batches.length > 0;
@@ -417,7 +425,11 @@
 
   // ---------------------------------------------------------- Unterblatt
   const sheetWrap = $('#sheet'), sheet = $('.sheet', sheetWrap);
+  // Kamera läuft nur, solange der Scanner offen ist
+  let camStop = null;
+  function stopCam() { if (camStop) { const f = camStop; camStop = null; try { f(); } catch { /* egal */ } } }
   function openSheet(...content) {
+    stopCam();
     if (sheetWrap.hidden) lastFocus = document.activeElement;
     sheet.replaceChildren(h('div', { class: 'grab', 'aria-hidden': 'true' }),
       h('button', { type: 'button', class: 'x', 'aria-label': t('close'), html: ICON.x, onclick: closeSheet }),
@@ -429,6 +441,7 @@
     setTimeout(() => sheet.focus({ preventScroll: true }), 30);
   }
   function closeSheet() {
+    stopCam();
     if (sheetWrap.hidden) return;
     sheetWrap.classList.remove('open');
     document.documentElement.classList.remove('no-scroll');
@@ -540,6 +553,7 @@
         await post('/put', { item: id, qty, unit, place, exp, req: o.req || undefined });
         closeSheet();
         toast(t('storedIn', { n: nameOf(it), p: placeName(placeById(place)) }), t('undoBtn'), () => undoPut(id, qty, unit, place));
+        if (o.after) await o.after(qty);
       } catch (e) { err.textContent = errText(e); }
     }
     return [
@@ -565,7 +579,7 @@
     let only = o.place && all.some(b => b.place === o.place) ? o.place : null;
     const unit = c.unit;
     const pool = () => all.filter(b => b.unit === unit && (!only || b.place === only));
-    const st = stepper(1, () => unit, t('howMuch'), () => hint());
+    const st = stepper(o.qty || 1, () => unit, t('howMuch'), () => hint());
     const hintEl = h('p', { class: 'fefo' });
     function hint() {
       let want = st.get(); const from = [];
@@ -722,7 +736,7 @@
     const pl = o.place ? placeById(o.place) : null;
     const pool = o.mode === 'out'
       ? [...new Set(S.batches.filter(b => !o.place || b.place === o.place).map(b => b.item))].map(itemById).filter(Boolean)
-      : S.items.filter(i => !i.hidden);
+      : S.items.filter(i => !i.hidden || o.onPick);
     const inStock = new Set(S.batches.map(b => b.item));
     const qIn = h('input', { type: 'search', class: 'field', placeholder: t('search'), value: o.q || '', autocomplete: 'off', enterkeyhint: 'search' });
     const list = h('div', { class: 'grid pick-list' });
@@ -731,7 +745,7 @@
       const hits = pool.filter(i => !q || Object.values(i.name).some(n => norm(n).includes(q)))
         .sort((a, b) => (inStock.has(b.id) ? 1 : 0) - (inStock.has(a.id) ? 1 : 0) || nameOf(a).localeCompare(nameOf(b), LOCALE[lang]));
       list.replaceChildren(...hits.slice(0, 80).map(it => h('button', { type: 'button', class: 'card', 'data-cat': it.cat,
-        onclick: () => openItem(it.id, { mode: o.mode, place: o.place }) },
+        onclick: () => (o.onPick ? o.onPick(it.id) : openItem(it.id, { mode: o.mode, place: o.place })) },
       pic(it), h('span', { class: 'card-txt' }, h('span', { class: 'nm' }, nameOf(it)),
         inStock.has(it.id) ? h('span', { class: 'sub' }, totalText(it.id)) : null),
       h('span', { class: 'add', 'aria-hidden': 'true', html: o.mode === 'out' ? ICON.out : ICON.plus }))));
@@ -742,8 +756,8 @@
     const newBtn = h('button', { type: 'button', class: 'add-btn', onclick: () => openNew(qIn.value.trim(), o) }, h('b', { 'aria-hidden': 'true' }, '+'), h('span'));
     qIn.addEventListener('input', draw);
     openSheet(
-      h('h2', { class: 's-title', id: 'sheet-h' }, o.mode === 'out' ? t('pickOut') : t('pickIn')),
-      h('p', { class: 's-lead' }, pl ? placeFull(pl) : o.mode === 'out' ? t('pickOutLead') : t('pickInLead')),
+      h('h2', { class: 's-title', id: 'sheet-h' }, o.title || (o.mode === 'out' ? t('pickOut') : t('pickIn'))),
+      h('p', { class: 's-lead' }, o.lead || (pl ? placeFull(pl) : o.mode === 'out' ? t('pickOutLead') : t('pickInLead'))),
       h('div', { class: 'pick-search' }, qIn), list, h('div', { class: 'after' }, newBtn));
     draw();
     if (!matchMedia('(pointer: coarse)').matches) setTimeout(() => qIn.focus(), 60);
@@ -763,7 +777,7 @@
       try {
         const r = await call('POST', '/api/einkauf/item', { name: n, cat, lang });
         await call('GET', '/state?v=');
-        openItem(r.id, { mode: 'in', place: o.place });
+        if (o.onPick) o.onPick(r.id); else openItem(r.id, { mode: 'in', place: o.place });
       } catch (e) { err.textContent = errText(e); }
     }
     openSheet(h('h2', { class: 's-title', id: 'sheet-h' }, t('newItem')), h('p', { class: 's-lead' }, t('newLead')),
@@ -982,6 +996,289 @@
       h('div', { class: 'actions' }, go));
   }
 
+  // ---------------------------------------------------------- Scanner
+  // Liest EAN von der Packung (oder eigenen QR-Sticker „TB:<artikel>“).
+  // Android/Chrome: eingebauter BarcodeDetector. iPhone: ZXing (vendor/zxing.min.js, nur dann geladen).
+  const SCAN_FORMATS = ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'itf', 'qr_code', 'data_matrix'];
+  function gtinOk(d) {
+    if (!/^\d{8}$|^\d{12,14}$/.test(d)) return false;
+    let sum = 0;
+    for (let i = d.length - 2, k = 3; i >= 0; i--, k = 4 - k) sum += Number(d[i]) * k;
+    return (10 - (sum % 10)) % 10 === Number(d[d.length - 1]);
+  }
+  const gtin13 = d => (d.length === 14 && d[0] === '0' ? d.slice(1) : d.length === 12 ? '0' + d : d);
+  // GS1-Codes (z. B. auf Kartons): (01) Artikelnummer, (15)/(17) Mindesthaltbarkeit als JJMMTT
+  function gs1(raw) {
+    const s = raw.replace(/^\]C1|^\]d2|^\]Q3/, '').replace(/[()]/g, '');
+    if (!/^01\d{14}/.test(s)) return null;
+    const out = { code: gtin13(s.slice(2, 16)), exp: null };
+    let i = 16;
+    while (i < s.length) {
+      const ai = s.slice(i, i + 2);
+      if (ai === '15' || ai === '17' || ai === '11' || ai === '13') {
+        const v = s.slice(i + 2, i + 8);
+        if ((ai === '15' || ai === '17') && /^\d{6}$/.test(v)) {
+          const y = 2000 + Number(v.slice(0, 2)), m = v.slice(2, 4), dd = v.slice(4, 6) === '00' ? pad(new Date(y, Number(m), 0).getDate()) : v.slice(4, 6);
+          const k = `${y}-${m}-${dd}`;
+          if (validExp(k)) out.exp = k;
+        }
+        i += 8;
+      } else break;
+    }
+    return gtinOk(s.slice(2, 16)) ? out : null;
+  }
+  function parseCode(raw) {
+    const s = String(raw || '').trim();
+    if (/^TB:[a-z0-9-]{1,40}$/i.test(s)) return { code: s, exp: null };
+    const g = gs1(s); if (g) return g;
+    const d = s.replace(/\s/g, '');
+    if (gtinOk(d)) return { code: gtin13(d), exp: null };
+    return null;
+  }
+  let zxingP = null;
+  function loadZxing() {
+    if (window.ZXing) return Promise.resolve(window.ZXing);
+    zxingP ||= new Promise((ok, no) => {
+      const sc = document.createElement('script');
+      sc.src = 'vendor/zxing.min.js'; sc.onload = () => ok(window.ZXing); sc.onerror = () => { zxingP = null; no(new Error('zxing')); };
+      document.head.append(sc);
+    });
+    return zxingP;
+  }
+
+  // o: { title, lead, dlv }  → was gefunden wird, geht an handleCode
+  function openScanner(o = {}) {
+    const video = h('video', { class: 'scan-video', playsinline: true, muted: true, autoplay: true });
+    video.muted = true;
+    const status = h('p', { class: 'scan-status', role: 'status' }, t('scanStarting'));
+    const manual = h('input', { class: 'field', inputmode: 'numeric', autocomplete: 'off', placeholder: t('scanManual'), enterkeyhint: 'go' });
+    const go = () => { const g = parseCode(manual.value); if (!g) { status.textContent = t('scanBad'); return; } found(g); };
+    manual.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+    let stopped = false, handled = false, stream = null, timer = null, last = '';
+    function stop() {
+      stopped = true; clearTimeout(timer);
+      stream?.getTracks().forEach(tr => tr.stop());
+      video.srcObject = null;
+    }
+    function found(g) {
+      if (handled) return;
+      handled = true;
+      stop(); camStop = null;
+      try { navigator.vibrate?.(60); } catch { /* egal */ }
+      handleCode(g, o);
+    }
+    function seen(raw) {
+      if (stopped) return;
+      const g = parseCode(raw);
+      if (!g) { if (raw !== last) { last = raw; status.textContent = t('scanBad'); } return; }
+      found(g);
+    }
+    openSheet(
+      h('h2', { class: 's-title', id: 'sheet-h' }, o.title || t('scanTitle')),
+      h('p', { class: 's-lead' }, o.lead || t('scanLead')),
+      h('div', { class: 'scan-box' }, video, h('span', { class: 'scan-frame', 'aria-hidden': 'true' })),
+      status,
+      h('div', { class: 'scan-manual' }, manual, h('button', { type: 'button', class: 'btn primary', onclick: go }, t('scanGo'))),
+      o.dlv ? h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn ghost full', onclick: () => openDelivery(o.dlv) }, t('back'))) : null);
+    camStop = stop;
+    (async () => {
+      try {
+        if (!navigator.mediaDevices?.getUserMedia) throw new Error('no cam');
+        stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } } });
+        if (stopped) { stream.getTracks().forEach(tr => tr.stop()); return; }
+        video.srcObject = stream;
+        await video.play().catch(() => {});
+        status.textContent = t('scanLead');
+        let fmts = [];
+        if ('BarcodeDetector' in window) { try { fmts = (await window.BarcodeDetector.getSupportedFormats()).filter(f => SCAN_FORMATS.includes(f)); } catch { fmts = []; } }
+        if (fmts.length) {
+          const det = new window.BarcodeDetector({ formats: fmts });
+          const tick = async () => {
+            if (stopped) return;
+            try { if (video.readyState >= 2) { const r = await det.detect(video); if (r[0]) return seen(r[0].rawValue); } } catch { /* nächstes Bild */ }
+            timer = setTimeout(tick, 120);
+          };
+          tick();
+        } else {
+          const Z = await loadZxing();
+          if (stopped) return;
+          const hints = new Map();
+          const F = Z.BarcodeFormat;
+          hints.set(Z.DecodeHintType.POSSIBLE_FORMATS, [F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.CODE_128, F.ITF, F.QR_CODE, F.DATA_MATRIX]);
+          hints.set(Z.DecodeHintType.TRY_HARDER, true);
+          const mf = new Z.MultiFormatReader(); mf.setHints(hints);
+          // eigenes Bild-für-Bild: mittlerer Ausschnitt (wie der Rahmen), auf ~900 px verkleinert
+          const cv = document.createElement('canvas'), cx = cv.getContext('2d', { willReadFrequently: true });
+          const tick = () => {
+            if (stopped) return;
+            const w = video.videoWidth, hh = video.videoHeight;
+            if (w && hh) {
+              const sw = w * 0.9, sh = hh * 0.7, k = Math.min(1, 900 / sw);
+              cv.width = Math.round(sw * k); cv.height = Math.round(sh * k);
+              cx.drawImage(video, (w - sw) / 2, (hh - sh) / 2, sw, sh, 0, 0, cv.width, cv.height);
+              try {
+                const r = mf.decodeWithState(new Z.BinaryBitmap(new Z.HybridBinarizer(new Z.HTMLCanvasElementLuminanceSource(cv))));
+                if (r) return seen(r.getText());
+              } catch { /* nichts gefunden */ }
+            }
+            timer = setTimeout(tick, 150);
+          };
+          tick();
+        }
+      } catch {
+        if (!stopped) status.textContent = t('scanNoCam');
+      }
+    })();
+    if (!matchMedia('(pointer: coarse)').matches) setTimeout(() => manual.focus(), 60);
+  }
+
+  // Code gelesen: bekannt → Artikel; unbekannt → einmal zuordnen
+  function handleCode(g, o) {
+    const own = g.code.startsWith('TB:') ? { item: g.code.slice(3), per: 1 } : null;
+    const hit = own || S.codes?.[g.code];
+    if (hit && itemById(hit.item)) return gotItem(hit.item, hit.per || 1, g, o);
+    openLink(g, o);
+  }
+  const dlvById = id => (S.dlv || []).find(d => d.id === id);
+  function gotItem(id, per, g, o) {
+    const it = itemById(id);
+    const d = o.dlv && dlvById(o.dlv);
+    if (!d) return openItem(id, { mode: batchesOf(id).length ? 'out' : 'in', qty: per, exp: g.exp || undefined });
+    const ln = d.lines.find(l => l.item === id && !l.done) || d.lines.find(l => l.item === id);
+    const store = line => openItem(id, { mode: 'in', qty: per, exp: g.exp || undefined,
+      after: async () => { if (line && !line.done) { try { await post('/dlvdone', { dlv: d.id, line: line.i }); } catch { /* egal */ } } openDelivery(d.id); } });
+    if (ln) return store(ln);
+    openSheet(h('div', { class: 's-head' }, pic(it), h('div', null, h('h2', { id: 'sheet-h' }, t('notOnNote')), h('p', null, t('notOnNoteLead', { n: nameOf(it) })))),
+      h('div', { class: 'actions' },
+        h('button', { type: 'button', class: 'btn primary', onclick: () => store(null) }, h('span', { html: ICON.in }), t('storeAnyway')),
+        h('button', { type: 'button', class: 'btn ghost full', onclick: () => openDelivery(d.id) }, t('back'))));
+  }
+  async function linkCode(g, id, per) {
+    await post('/link', { code: g.code, item: id, per });
+    toast(t('linked', { n: nameOf(itemById(id)) }));
+  }
+  function openLink(g, o) {
+    const err = h('p', { class: 'err', role: 'alert' });
+    const per = stepper(1, () => 'stk', t('perScan'));
+    const d = o.dlv && dlvById(o.dlv);
+    const done = async id => {
+      try { await linkCode(g, id, per.get() || 1); gotItem(id, per.get() || 1, g, o); }
+      catch (e) { openLink(g, o); }
+    };
+    const pick = line => openPicker({ mode: 'pick', title: t('pickTitle'), lead: line ? line.name : t('pickLead'),
+      onPick: async id => {
+        try { if (line) await post('/dlvmap', { dlv: d.id, line: line.i, item: id }); } catch { /* egal */ }
+        done(id);
+      } });
+    const lines = d ? d.lines.filter(l => !l.done) : [];
+    openSheet(
+      h('h2', { class: 's-title', id: 'sheet-h' }, t('newCode')),
+      h('p', { class: 's-lead' }, t('newCodeLead', { c: g.code.replace(/^TB:/, '') })),
+      lines.length ? [h('label', { class: 'lbl' }, t('whichLine')),
+        h('div', { class: 'rows' }, lines.map(l => {
+          const it = l.item && itemById(l.item);
+          return h('button', { type: 'button', class: 'row dl-pick', onclick: () => (it ? done(it.id) : pick(l)) },
+            it ? pic(it) : h('span', { class: 'pic q', 'aria-hidden': 'true' }, '?'),
+            h('span', { class: 'row-txt' }, h('span', { class: 'row-nm' }, l.name), h('span', { class: 'row-meta' }, it ? nameOf(it) : t('dlvUnknown'))));
+        }))] : null,
+      h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn ghost full', onclick: () => pick(null) }, t('otherItem'))),
+      h('label', { class: 'lbl' }, t('perScan')), per.el, h('p', { class: 'help' }, t('perHelp')),
+      err);
+  }
+
+  // ---------------------------------------------------------- Lieferschein
+  async function jpegB64(file, max) {
+    const bmp = await createImageBitmap(file);
+    const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
+    const cv = document.createElement('canvas');
+    cv.width = Math.round(bmp.width * k); cv.height = Math.round(bmp.height * k);
+    cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height);
+    return cv.toDataURL('image/jpeg', 0.82).split(',')[1];
+  }
+  function openNote() {
+    const fileIn = h('input', { type: 'file', accept: 'image/*', multiple: true, class: 'file-in' });
+    const err = h('p', { class: 'err', role: 'alert' });
+    const out = h('p', { class: 'imp-out', role: 'status' });
+    const go = h('button', { type: 'button', class: 'btn primary' }, h('span', { html: ICON.note }), t('noteRun'));
+    go.addEventListener('click', async () => {
+      err.textContent = '';
+      const files = [...fileIn.files].slice(0, 4);
+      if (!files.length) { err.textContent = t('noteNoPhoto'); return; }
+      go.disabled = true; out.textContent = t('noteReading');
+      try {
+        const images = [];
+        for (const f of files) images.push(await jpegB64(f, 2000));
+        const r = await fetch('/api/lager/invoice', { method: 'POST', headers: { 'x-team-pin': pin, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ images, by: me }) });
+        const data = await r.json().catch(() => null);
+        if (r.status === 401) { showPin(true); return; }
+        if (!r.ok) throw new Error(r.status === 503 ? t('noteOff') : r.status === 429 ? t('noteWait') : t('noteFail'));
+        S = data; render();
+        openDelivery(data.dlvId);
+      } catch (e) {
+        out.textContent = ''; err.textContent = e.message && !/^http|fetch/i.test(e.message) ? e.message : t('noteFail');
+      } finally { go.disabled = false; }
+    });
+    openSheet(h('h2', { class: 's-title', id: 'sheet-h' }, t('noteTitle')), h('p', { class: 's-lead' }, t('noteLead')),
+      h('label', { class: 'lbl' }, t('notePhotos')), fileIn, err, out, h('div', { class: 'actions' }, go));
+  }
+
+  function dlvTitle(d) { return d.supplier || t('dlvTitle'); }
+  function dlvRow(d) {
+    const n = d.lines.length, k = d.lines.filter(l => l.done).length;
+    return h('div', { class: 'row lrow' },
+      h('button', { type: 'button', class: 'lrow-main', onclick: () => openDelivery(d.id) },
+        h('span', { class: 'pic q', 'aria-hidden': 'true', html: ICON.note }),
+        h('span', { class: 'row-txt' }, h('span', { class: 'row-nm' }, dlvTitle(d)),
+          h('span', { class: 'row-meta' }, [d.date ? fmtDate(d.date) : when(d.at), d.number].filter(Boolean).join(' · '))),
+        h('span', { class: 'row-qty' }, h('b', null, `${num(k)}/${num(n)}`))));
+  }
+  function openDelivery(id) {
+    const d = dlvById(id);
+    if (!d) { closeSheet(); return; }
+    const n = d.lines.length, k = d.lines.filter(l => l.done).length;
+    const assign = l => openPicker({ mode: 'pick', title: t('pickTitle'), lead: l.name, onPick: async item => {
+      try { await post('/dlvmap', { dlv: d.id, line: l.i, item }); } catch { /* Fehler zeigt Banner */ }
+      openDelivery(d.id);
+    } });
+    const storeLine = l => openItem(l.item, { mode: 'in', after: async () => { try { await post('/dlvdone', { dlv: d.id, line: l.i }); } catch { /* egal */ } openDelivery(d.id); } });
+    const rows = d.lines.map(l => {
+      const it = l.item && itemById(l.item), guess = !it && l.guess && itemById(l.guess);
+      const meta = [l.qty != null ? `${num(l.qty)} ${l.unit}` : l.unit, l.pack, l.art ? `${t('art')} ${l.art}` : null].filter(Boolean).join(' · ');
+      let acts;
+      if (l.done) acts = [h('span', { class: 'tag ok' }, h('span', { html: ICON.check }), t('dlvDone')),
+        h('button', { type: 'button', class: 'mini', onclick: async () => { await post('/dlvdone', { dlv: d.id, line: l.i, done: false }); openDelivery(d.id); } }, t('dlvUndo'))];
+      else if (it) acts = [h('button', { type: 'button', class: 'mini primary', onclick: () => storeLine(l) }, h('span', { html: ICON.in }), t('dlvStore')),
+        h('button', { type: 'button', class: 'mini', onclick: () => assign(l) }, t('dlvOther'))];
+      else if (guess) acts = [h('span', { class: 'dl-guess' }, t('dlvGuess', { n: nameOf(guess) })),
+        h('button', { type: 'button', class: 'mini primary', onclick: async () => { await post('/dlvmap', { dlv: d.id, line: l.i, item: guess.id }); openDelivery(d.id); } }, t('dlvYes')),
+        h('button', { type: 'button', class: 'mini', onclick: () => assign(l) }, t('dlvOther'))];
+      else acts = [h('button', { type: 'button', class: 'mini primary', onclick: () => assign(l) }, t('dlvAssign'))];
+      return h('div', { class: 'row lrow dl-row', 'data-done': l.done ? 'true' : null },
+        h('div', { class: 'lrow-main dl-main' },
+          it ? pic(it) : h('span', { class: 'pic q', 'aria-hidden': 'true' }, '?'),
+          h('span', { class: 'row-txt' }, h('span', { class: 'row-nm' }, l.name),
+            h('span', { class: 'row-meta' }, it ? `→ ${nameOf(it)}` : t('dlvUnknown')),
+            meta ? h('span', { class: 'row-meta' }, meta) : null)),
+        h('div', { class: 'lrow-acts' }, acts));
+    });
+    let sure = false;
+    const del = h('button', { type: 'button', class: 'btn ghost full', onclick: async e => {
+      if (!sure) { sure = true; e.currentTarget.textContent = t('sure'); return; }
+      await post('/dlvdel', { dlv: d.id }); closeSheet();
+    } }, t('dlvDel'));
+    openSheet(
+      h('h2', { class: 's-title', id: 'sheet-h' }, dlvTitle(d)),
+      h('p', { class: 's-lead' }, [d.date ? fmtLong(d.date) : null, d.number, t('dlvProgress', { d: num(k), n: num(n) })].filter(Boolean).join(' · ')),
+      h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn primary', onclick: () => openScanner({ dlv: d.id, title: t('dlvScan'), lead: t('dlvScanLead') }) },
+        h('span', { html: ICON.scan }), t('dlvScan'))),
+      h('div', { class: 'rows dl-rows' }, rows),
+      h('div', { class: 'actions' },
+        d.open ? h('button', { type: 'button', class: 'btn ghost full', onclick: async () => { await post('/dlvclose', { dlv: d.id }); closeSheet(); toast(t('dlvClosed')); } }, t('dlvClose'))
+          : h('button', { type: 'button', class: 'btn ghost full', onclick: async () => { await post('/dlvclose', { dlv: d.id, open: true }); openDelivery(d.id); } }, t('dlvReopen')),
+        del));
+  }
+
   // ---------------------------------------------------------- Start
   function setView(v) {
     view = v;
@@ -996,6 +1293,8 @@
   $('#bell').addEventListener('click', openNotif);
   $('#do-in').addEventListener('click', () => S && openPicker({ mode: 'in' }));
   $('#do-out').addEventListener('click', () => S && openPicker({ mode: 'out' }));
+  $('#do-scan').addEventListener('click', () => S && openScanner({}));
+  $('#do-note').addEventListener('click', () => S && openNote());
   initPush();
 
   document.documentElement.lang = lang; document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';

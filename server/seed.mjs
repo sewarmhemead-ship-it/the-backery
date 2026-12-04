@@ -76,3 +76,18 @@ export function applySeed(deps) {
   deps.done();
   return { items, batches, errors };
 }
+
+// Bekannte Barcodes (server/seed/codes.csv: code;name_de;per) – nur, was noch fehlt.
+// Ein im Laden geänderter Code wird nie überschrieben.
+export function applyCodes(deps) {
+  const csv = path.join(deps.seedDir, 'codes.csv');
+  if (!fs.existsSync(csv)) return 0;
+  const byName = new Map();
+  for (const it of deps.items()) for (const n of Object.values(it.name || {})) if (n) byName.set(norm(n), it);
+  let n = 0;
+  for (const r of parseCsv(fs.readFileSync(csv, 'utf8'))) {
+    const it = byName.get(norm(r.name_de)) || byName.get(norm(String(r.name_de).slice(0, 60)));
+    if (it && deps.seedCode(r.code, it.id, Number(r.per) || 1)) n++;
+  }
+  return n;
+}

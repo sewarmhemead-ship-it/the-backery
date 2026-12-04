@@ -219,3 +219,24 @@ html[lang="ar"] .pp-z { text-transform: none; letter-spacing: 0; font-size: 13px
   .sheet .grid .card { border: 0; border-radius: 0; }
   .sheet .grid .card + .card { border-top: 1px solid var(--line-soft); }
 }
+
+/* ---------- Scanner ---------- */
+.do[hidden] { display: none; }
+.scan-box { position: relative; aspect-ratio: 4 / 3; border-radius: var(--r); overflow: hidden; background: #0d1416; margin-top: 4px; }
+.scan-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.scan-frame { position: absolute; inset: 22% 10%; border: 3px solid rgba(255, 255, 255, .9); border-radius: 12px;
+  box-shadow: 0 0 0 9999px rgba(0, 0, 0, .28); pointer-events: none; }
+.scan-status { font-size: 14px; color: var(--muted); margin: 10px 2px 0; min-height: 1.4em; }
+.scan-manual { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; margin-top: 10px; }
+.scan-manual .btn { min-width: 64px; }
+
+/* ---------- Lieferung ---------- */
+.pic.q { display: grid; place-items: center; background: var(--sky-soft); color: var(--muted); font-weight: 700; font-size: 18px; }
+.pic.q svg { width: 22px; height: 22px; }
+.dl-rows { margin-top: 12px; }
+.dl-main { cursor: default; }
+.dl-main:active { background: none; }
+.dl-row[data-done] { opacity: .6; }
+.dl-row .row-meta + .row-meta { font-size: 12px; }
+.dl-guess { font-size: 13px; font-weight: 600; color: var(--ice-ink); align-self: center; margin-inline-end: auto; }
+.dl-pick { width: 100%; display: grid; grid-template-columns: 44px minmax(0, 1fr); align-items: center; gap: 12px; text-align: start; }
