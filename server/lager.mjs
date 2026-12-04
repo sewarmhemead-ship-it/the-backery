@@ -199,10 +199,12 @@ export function createLager(deps) {
     const { day, hour } = vienna();
     if (hour < EXP_HOUR || L.lastDaily === day) return;
     L.lastDaily = day;
-    const list = dueNotices(day);
+    const subs = L.subs.filter(x => x.exp);
+    // niemand hat Ablauf-Meldungen an: nichts als „gemeldet“ markieren
+    const list = subs.length ? dueNotices(day) : [];
     changed();
     if (!list.length) return;
-    for (const s of L.subs.filter(x => x.exp)) {
+    for (const s of subs) {
       const T = LAGER_PUSH[s.lang] || LAGER_PUSH.de;
       const when = d => (d < 0 ? T.expired : d === 0 ? T.today : d === 1 ? T.tomorrow : T.inDays.replace('{n}', d));
       const names = list.slice(0, 10).map(({ b, d }) => `${nameIn(b.item, s.lang)} (${when(d)})`).join(', ') + (list.length > 10 ? ' …' : '');
@@ -238,16 +240,31 @@ export function createLager(deps) {
       const item = itemIn(b), unit = unitIn(b, item), place = placeIn(b), exp = expIn(b.exp);
       const qty = qtyOf(b.qty); if (!qty) throw new Bad('bad qty');
       const by = clean(b.by, 40), now = Date.now();
+      // derselbe gekaufte Eintrag zweimal (Doppeltipp, Netz wiederholt): nur einmal einbuchen
+      const req = b.req ? clean(b.req, 40) : '';
+      if (req && L.stored.includes(req)) return { already: true };
       if (!L.cfg[item]?.unit && unit !== itemOf(item)?.unit) (L.cfg[item] ||= {}).unit = unit;
-      const same = L.batches.find(x => x.item === item && x.place === place && x.unit === unit && x.exp === exp);
-      if (same) { same.qty = round(same.qty + qty); same.upd = now; }
+      let x = L.batches.find(y => y.item === item && y.place === place && y.unit === unit && y.exp === exp);
+      if (x) { x.qty = round(x.qty + qty); x.upd = now; }
       else {
         if (L.batches.length >= MAX_BATCHES) throw new Bad('too many batches');
-        L.batches.push({ id: newId('b'), item, place, qty, unit, exp, at: now, upd: now, by });
+        x = { id: newId('b'), item, place, qty, unit, exp, at: now, upd: now, by };
+        L.batches.push(x);
       }
-      if (b.req && !L.stored.includes(String(b.req))) L.stored.push(clean(b.req, 40));
+      if (req) L.stored.push(req);
       log(item, place, qty, unit, 'in', by);
       checkLow(item);
+      return { batch: x.id };
+    },
+    // Einlagern rückgängig: genau aus der Charge, in die gebucht wurde (kein Verbrauch)
+    unput(b) {
+      const x = batchIn(b);
+      const qty = Math.min(qtyOf(b.qty) || 0, x.qty); if (!qty) throw new Bad('bad qty');
+      x.qty = round(x.qty - qty);
+      log(x.item, x.place, -qty, x.unit, 'undo', b.by);
+      if (b.req) L.stored = L.stored.filter(id => id !== String(b.req));
+      L.batches = L.batches.filter(y => y.qty > 0);
+      checkLow(x.item);
     },
     // Entnehmen: aus einer bestimmten Charge oder automatisch (was zuerst abläuft)
     take(b) {
@@ -282,14 +299,17 @@ export function createLager(deps) {
     // Korrigieren (Inventur): genaue Menge, Datum, Ort. Menge 0 = Charge weg.
     fix(b) {
       const x = batchIn(b), by = b.by;
-      if (b.qty !== undefined) {
-        const q = qtyOf(b.qty, true); if (q === null) throw new Bad('bad qty');
+      // erst alles prüfen, dann ändern – sonst bleibt bei einem Fehler eine halbe Änderung im Speicher
+      const q = b.qty !== undefined ? qtyOf(b.qty, true) : undefined;
+      if (q === null) throw new Bad('bad qty');
+      const e = b.exp !== undefined ? expIn(b.exp) : undefined;
+      const to = b.place !== undefined && b.place !== x.place ? placeIn(b) : undefined;
+      if (q !== undefined) {
         if (q !== x.qty) log(x.item, x.place, q - x.qty, x.unit, 'count', by);
         x.qty = q;
       }
-      if (b.exp !== undefined) { const e = expIn(b.exp); if (e !== x.exp) { delete x.sw; delete x.sx; } x.exp = e; }
-      if (b.place !== undefined && b.place !== x.place) {
-        const to = placeIn(b);
+      if (e !== undefined) { if (e !== x.exp) { delete x.sw; delete x.sx; } x.exp = e; }
+      if (to !== undefined) {
         log(x.item, x.place, -x.qty, x.unit, 'move', by); log(x.item, to, x.qty, x.unit, 'move', by);
         x.place = to;
       }

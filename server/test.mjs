@@ -475,6 +475,29 @@ test('lager: barcodes and delivery note read by AI', async () => {
   assert.ok(!s.dlv.some(x => x.id === d.id));
 });
 
+test('lager: same purchase stored once, undo hits the right batch, failed fix changes nothing', async () => {
+  await api('/need', { method: 'POST', body: { item: 'steckruebe', qty: 3, unit: 'kg' } });
+  const ek = await (await api('/state')).json();
+  const req = ek.requests.find(x => x.st === 'open' && x.item === 'steckruebe').id;
+  await api('/done', { method: 'POST', body: { id: req } });
+  // älterer Bestand am selben Ort, anderes Datum
+  await lg('/put', { item: 'steckruebe', qty: 2, unit: 'kg', place: 'ks-kueche', exp: vday(3) });
+  let r = await (await lg('/put', { item: 'steckruebe', qty: 3, unit: 'kg', place: 'ks-kueche', exp: vday(20), req })).json();
+  const again = await (await lg('/put', { item: 'steckruebe', qty: 3, unit: 'kg', place: 'ks-kueche', exp: vday(20), req })).json();
+  assert.equal(again.already, true);
+  const sum = s => s.batches.filter(b => b.item === 'steckruebe').reduce((a, b) => a + b.qty, 0);
+  assert.equal(sum(again), 5, 'not 8');
+  // rückgängig: aus der neuen Charge, die alte (früher ablaufende) bleibt
+  let s = await (await lg('/unput', { batch: r.batch, qty: 3, req })).json();
+  assert.deepEqual(s.batches.filter(b => b.item === 'steckruebe').map(b => [b.qty, b.exp]), [[2, vday(3)]]);
+  assert.ok(s.toStore.some(x => x.id === req), 'offered for storing again');
+  // Korrektur mit falschem Ort: Menge bleibt unverändert
+  const b = s.batches.find(x => x.item === 'steckruebe');
+  assert.equal((await lg('/fix', { batch: b.id, qty: 9, place: 'nope' })).status, 400);
+  s = await (await lg('/state')).json();
+  assert.equal(s.batches.find(x => x.id === b.id).qty, 2);
+});
+
 test('PIN brute force is slowed down', async () => {
   let last;
   for (let i = 0; i < 10; i++) last = (await api('/state', { pin: 'x' + i })).status;

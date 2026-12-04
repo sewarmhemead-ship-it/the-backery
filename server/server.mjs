@@ -420,6 +420,15 @@ try {
       fs.copyFileSync(file, path.join(PHOTO_DIR, name));
       (db.edits[id] ||= {}).photo = `/api/einkauf/photo/${name}`;
     },
+    check(row) {
+      if (!['de', 'en', 'it', 'ar'].some(l => clean(row['name_' + l], 60))) return 'name';
+      const qty = Number(String(row.menge || '').replace(',', '.'));
+      if (!(qty >= 0)) return 'menge';
+      if (row.ort && !lager.state(0).places.some(p => p.id === row.ort)) return 'ort';
+      if (row.ablauf && !validDay(row.ablauf)) return 'ablauf';
+      if (row.einheit && !UNITS[row.einheit]) return 'einheit';
+      return null;
+    },
     reset: () => lager.resetStock(),   // nur, wenn seed/RESET ein neues Stichwort enthält (siehe seed.mjs)
     put: b => lager.actions.put(b),
     done() { changed(); lager.changed(); },
@@ -499,9 +508,10 @@ function activatePlans() {
   const now = Date.now();
   for (const p of due) {
     if (!itemExists(p.item)) continue;
-    const open = db.requests.find(r => r.st === 'open' && r.item === p.item);
+    // nur mit einem offenen Eintrag in derselben Einheit zusammenlegen (Stück ≠ Karton)
+    const open = db.requests.find(r => r.st === 'open' && r.item === p.item && r.unit === p.unit);
     if (open) {
-      if (open.unit === p.unit && p.qty > open.qty) Object.assign(open, { qty: p.qty, upd: now });
+      if (p.qty > open.qty) Object.assign(open, { qty: p.qty, upd: now });
       if (p.note && !open.note.includes(p.note)) open.note = clean(`${open.note} ${p.note}`, 200);
       open.plan = p.date;
       continue;
@@ -548,6 +558,7 @@ function readBody(req, limit) {
 // IP: der LETZTE Eintrag in X-Forwarded-For stammt vom Proxy (Railway); die vorderen
 // kann jeder selbst mitschicken – damit ließe sich die Sperre sonst einfach umgehen.
 const fails = new Map();
+const goodIps = new Map();          // IP → letzter richtiger PIN (bleibt bei einer Sperre durchgelassen)
 let failsAll = { t: 0, n: 0 };
 const ipOf = req => String(req.headers['x-forwarded-for'] || '').split(',').map(s => s.trim()).filter(Boolean).pop() || req.socket.remoteAddress || '?';
 function pinOk(req) {
@@ -557,8 +568,11 @@ function pinOk(req) {
   if (f && now - f.t > 15 * 60e3) fails.delete(ip);
   if (fails.size > 5000) fails.clear();
   if (now - failsAll.t > 60 * 60e3) failsAll = { t: now, n: 0 };
-  // auch über viele IPs verteilt: höchstens 200 Fehlversuche pro Stunde insgesamt
-  if ((fails.get(ip)?.n || 0) >= 8 || failsAll.n >= 200) throw new Bad('too many tries', 429);
+  // auch über viele IPs verteilt: ab 200 Fehlversuchen pro Stunde kommen nur noch Geräte
+  // rein, die in den letzten 30 Tagen schon den richtigen PIN hatten – so kann ein Angreifer
+  // das Team nicht aussperren
+  const known = now - (goodIps.get(ip) || 0) < 30 * 864e5;
+  if ((fails.get(ip)?.n || 0) >= 8 || (failsAll.n >= 200 && !known)) throw new Bad('too many tries', 429);
   const given = Buffer.from(String(req.headers['x-team-pin'] || ''));
   const want = Buffer.from(TEAM_PIN);
   const ok = given.length === want.length && crypto.timingSafeEqual(given, want);
@@ -566,7 +580,11 @@ function pinOk(req) {
     const g = fails.get(ip) || { n: 0, t: now };
     g.n += 1; fails.set(ip, g);
     failsAll.n += 1;
-  } else fails.delete(ip);
+  } else {
+    fails.delete(ip);
+    if (goodIps.size > 2000) goodIps.clear();
+    goodIps.set(ip, now);
+  }
   return ok;
 }
 
@@ -662,7 +680,7 @@ async function jsonBody(req) {
   return body;
 }
 
-const LAGER_ACTIONS = new Set(['put', 'take', 'waste', 'fix', 'cfg', 'place', 'placedel', 'skip', 'tolist', 'subscribe', 'unsubscribe',
+const LAGER_ACTIONS = new Set(['put', 'unput', 'take', 'waste', 'fix', 'cfg', 'place', 'placedel', 'skip', 'tolist', 'subscribe', 'unsubscribe',
   'link', 'unlink', 'dlvmap', 'dlvdone', 'dlvclose', 'dlvdel']);
 const MAX_INVOICE = 12 * 1024 * 1024;
 let lastInvoice = 0, invoicesToday = { day: '', n: 0 };

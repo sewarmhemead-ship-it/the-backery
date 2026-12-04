@@ -548,19 +548,24 @@
     const labelSw = h('button', { type: 'button', class: 'switch', role: 'switch', 'aria-checked': String(label),
       onclick: () => { label = !label; store.set('tb-label', label ? '1' : '0'); labelSw.setAttribute('aria-checked', String(label)); } }, h('i'), h('span', null, t('labelSw'), h('small', null, t('labelSwHelp'))));
 
+    let saving = false;
     async function save() {
+      if (saving) return;   // Doppeltipp
       err.textContent = '';
       const qty = st.get();
       if (!qty) { err.textContent = t('eQty'); st.input.focus(); return; }
       if (!place) { err.textContent = t('ePlace'); return; }
       takeName();
+      saving = true;
       try {
-        await post('/put', { item: id, qty, unit, place, exp, req: o.req || undefined });
+        const r = await post('/put', { item: id, qty, unit, place, exp, req: o.req || undefined });
         closeSheet();
-        toast(t('storedIn', { n: nameOf(it), p: placeName(placeById(place)) }), t('undoBtn'), () => undoPut(id, qty, unit, place));
+        if (r?.already) toast(t('storedIn', { n: nameOf(it), p: placeName(placeById(place)) }));
+        else toast(t('storedIn', { n: nameOf(it), p: placeName(placeById(place)) }), t('undoBtn'), () => undoPut(r.batch, qty, o.req));
         if (o.after) await o.after(qty);
         if (label) printLabel(id, { exp, place, copies: unit === 'stk' ? qty : 1 });
       } catch (e) { err.textContent = errText(e); }
+      finally { saving = false; }
     }
     return [
       o.req ? h('p', { class: 'already' }, t('fromList')) : null,
@@ -572,8 +577,9 @@
       h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn primary', onclick: save }, h('span', { html: ICON.in }), t('store'))),
     ];
   }
-  async function undoPut(item, qty, unit, place) {
-    try { await post('/take', { item, qty, unit, place }); toast(t('undone')); } catch { toast(t('error')); }
+  // genau die Charge zurücknehmen, in die gerade gebucht wurde (zählt nicht als Verbrauch)
+  async function undoPut(batch, qty, req) {
+    try { await post('/unput', { batch, qty, req: req || undefined }); toast(t('undone')); } catch { toast(t('error')); }
   }
 
   function formOut(it, o, err) {

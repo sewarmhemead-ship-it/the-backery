@@ -50,9 +50,15 @@ export function applySeed(deps) {
   deps.db.resets ||= [];
   const first = !deps.db.seeds.length, fresh = token && !deps.db.resets.includes(token);
   if (!first && !fresh) { console.log('seed: Liste geändert, aber kein neues Stichwort in seed/RESET – nichts eingebucht'); return null; }
+  const rows = parseCsv(text), errors = [];
+  // erst ALLE Zeilen prüfen; ist eine kaputt, wird nichts gelöscht und nichts eingebucht
+  const bad = rows.map((r, i) => {
+    const why = deps.check?.(r);
+    return why ? `Zeile ${i + 2}: ${why}` : null;
+  }).filter(Boolean);
+  if (bad.length) { console.error('seed: Liste nicht eingebucht, Fehler:', bad); return { items: 0, batches: 0, errors: bad }; }
   if (token) deps.db.resets.push(token);
   if (!first) deps.reset?.();
-  const rows = parseCsv(text), errors = [];
   let items = 0, batches = 0;
   const known = () => {
     const m = new Map();
