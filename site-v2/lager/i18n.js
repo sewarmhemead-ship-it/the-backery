@@ -337,3 +337,8 @@ Object.assign(window.LAGER_I18N.ar, {
   dlvUnknown: 'لسا مش مربوط بغرض', dlvAssign: 'اربط', dlvGuess: 'هاد {n}؟', dlvYes: 'اي', dlvOther: 'غيره',
   dlvStore: 'خزّن', dlvUndo: 'تراجع', dlvDone: 'خلص', art: 'رقم',
 });
+
+Object.assign(window.LAGER_I18N.de, { labelSw: 'QR-Etikett drucken', labelSwHelp: 'Für Ware ohne Barcode: auf jedes Stück einen Sticker. Der Scanner erkennt ihn.', labelBtn: 'QR-Etikett drucken' });
+Object.assign(window.LAGER_I18N.en, { labelSw: 'Print QR label', labelSwHelp: 'For goods without a barcode: one sticker per piece. The scanner recognises it.', labelBtn: 'Print QR label' });
+Object.assign(window.LAGER_I18N.it, { labelSw: 'Stampa etichetta QR', labelSwHelp: 'Per merce senza codice: uno sticker per pezzo. Lo scanner lo riconosce.', labelBtn: 'Stampa etichetta QR' });
+Object.assign(window.LAGER_I18N.ar, { labelSw: 'اطبع ملصق QR', labelSwHelp: 'للبضاعة اللي ما عليها باركود: ملصق على كل قطعة. السكانر بيعرفه.', labelBtn: 'اطبع ملصق QR' });

@@ -70,6 +70,7 @@
     edit: svg('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>'),
     box: svg('<path d="M3.5 7.5 12 3l8.5 4.5v9L12 21l-8.5-4.5z"/><path d="M3.5 7.5 12 12l8.5-4.5M12 12v9"/>'),
     scan: svg('<path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3"/><path d="M7 8v8M10 8v8M13.5 8v8M17 8v8"/>'),
+    qr: svg('<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM18 18h3v3M14 20h2M20 14v2"/>'),
     note: svg('<path d="M6 2.5h8.5L19 7v14.5H6z"/><path d="M14 2.5V7h5M9 11h7M9 14.5h7M9 18h4"/>'),
     cal: svg('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>'),
   };
@@ -542,6 +543,10 @@
       expOut.textContent = v ? t('expOut', { d: fmtDate(v, { weekday: 'long', day: 'numeric', month: 'long' }) }) : t('expNone');
     }
     setExp(exp);
+    // Ware ohne Barcode: QR-Etikett gleich mitdrucken
+    let label = !hasEan(id) && store.get('tb-label') !== '0';
+    const labelSw = h('button', { type: 'button', class: 'switch', role: 'switch', 'aria-checked': String(label),
+      onclick: () => { label = !label; store.set('tb-label', label ? '1' : '0'); labelSw.setAttribute('aria-checked', String(label)); } }, h('i'), h('span', null, t('labelSw'), h('small', null, t('labelSwHelp'))));
 
     async function save() {
       err.textContent = '';
@@ -554,6 +559,7 @@
         closeSheet();
         toast(t('storedIn', { n: nameOf(it), p: placeName(placeById(place)) }), t('undoBtn'), () => undoPut(id, qty, unit, place));
         if (o.after) await o.after(qty);
+        if (label) printLabel(id, { exp, place, copies: unit === 'stk' ? qty : 1 });
       } catch (e) { err.textContent = errText(e); }
     }
     return [
@@ -561,6 +567,7 @@
       h('label', { class: 'lbl' }, t('howMuch')), st.el, h('div', { class: 'unit-line' }, unitSel),
       h('label', { class: 'lbl' }, t('where')), placePick,
       h('label', { class: 'lbl' }, t('bestBefore')), expBox, expOut,
+      h('div', { class: 'switches' }, labelSw),
       nameField(),
       h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn primary', onclick: save }, h('span', { html: ICON.in }), t('store'))),
     ];
@@ -644,7 +651,8 @@
       h('label', { class: 'lbl' }, t('targetStock')), tgtS.el, h('p', { class: 'help' }, t('targetHelp')),
       h('div', { class: 'switches' }, sw),
       h('label', { class: 'lbl' }, t('warnDays')), warnBox, h('p', { class: 'help' }, t('warnHelp')),
-      h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn primary', onclick: save }, t('save'))),
+      h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn primary', onclick: save }, t('save')),
+        h('button', { type: 'button', class: 'btn ghost full', onclick: () => printLabel(id, { copies: 1 }) }, h('span', { html: ICON.qr }), t('labelBtn'))),
     ];
   }
 
@@ -994,6 +1002,16 @@
       h('label', { class: 'lbl' }, t('importPhotos')), photoIn, h('p', { class: 'help' }, t('importPhotosHelp')),
       err, out,
       h('div', { class: 'actions' }, go));
+  }
+
+  // ---------------------------------------------------------- Etiketten
+  const hasEan = id => Object.entries(S.codes || {}).some(([k, c]) => c.item === id && !k.startsWith('TB:'));
+  function printLabel(id, o = {}) {
+    const it = itemById(id); if (!it) return;
+    const q = new URLSearchParams({ i: id, n: nameOf(it), c: String(Math.max(1, Math.min(100, Math.round(o.copies || 1)))), auto: '1' });
+    if (o.exp) q.set('e', o.exp);
+    if (o.place) q.set('p', placeName(placeById(o.place)));
+    location.href = 'etikett.html?' + q;
   }
 
   // ---------------------------------------------------------- Scanner
