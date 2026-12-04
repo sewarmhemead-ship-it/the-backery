@@ -188,6 +188,8 @@ test('custom item, edit, photo', async () => {
 
 test('data survives restart', async () => {
   await api('/need', { method: 'POST', body: { item: 'eier', qty: 3, unit: 'karton', by: 'Sara' } });
+  // eigener Artikel nur für diesen Test (hängt nicht von einem anderen Test ab)
+  await api('/item', { method: 'POST', body: { name: 'Neustart-Test', cat: 'pantry', unit: 'stk', lang: 'de' } });
   proc.kill('SIGTERM');
   await new Promise(r => proc.once('exit', r));
   proc = spawn(process.execPath, [path.join(here, 'server.mjs')], { env: ENV(), stdio: 'pipe' });
@@ -197,7 +199,7 @@ test('data survives restart', async () => {
   }
   const s = await (await api('/state')).json();
   assert.ok(s.requests.find(r => r.item === 'eier' && r.st === 'open' && r.qty === 3));
-  assert.ok(s.items.find(i => i.name.de === 'Hafermilch'));
+  assert.ok(s.items.find(i => i.name.de === 'Neustart-Test'));
 });
 
 test('urgent, not found, price, history, most ordered', async () => {
@@ -496,6 +498,20 @@ test('lager: same purchase stored once, undo hits the right batch, failed fix ch
   assert.equal((await lg('/fix', { batch: b.id, qty: 9, place: 'nope' })).status, 400);
   s = await (await lg('/state')).json();
   assert.equal(s.batches.find(x => x.id === b.id).qty, 2);
+});
+
+test('login: PIN once → HttpOnly cookie instead of storing the PIN', async () => {
+  const login = pin => fetch(BASE + '/api/einkauf/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin }) });
+  assert.equal((await login('falsch')).status, 401);
+  const r = await login(PIN);
+  assert.equal(r.status, 200);
+  const c = r.headers.get('set-cookie');
+  assert.match(c, /^tb_s=\d+\.[\w-]{43}; Path=\/api\/; HttpOnly; SameSite=Strict/);
+  const cookie = c.split(';')[0];
+  assert.equal((await fetch(BASE + '/api/lager/state', { headers: { cookie } })).status, 200);
+  assert.equal((await fetch(BASE + '/api/einkauf/state', { headers: { cookie } })).status, 200);
+  // verändertes Cookie gilt nicht
+  assert.equal((await fetch(BASE + '/api/lager/state', { headers: { cookie: cookie.slice(0, -2) + 'xx' } })).status, 401);
 });
 
 test('PIN brute force is slowed down', async () => {

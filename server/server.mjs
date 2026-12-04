@@ -557,12 +557,34 @@ function readBody(req, limit) {
 // PIN: falsche Versuche pro IP bremsen
 // IP: der LETZTE Eintrag in X-Forwarded-For stammt vom Proxy (Railway); die vorderen
 // kann jeder selbst mitschicken – damit ließe sich die Sperre sonst einfach umgehen.
+// Anmeldung: einmal PIN eingeben → HttpOnly-Cookie (Skripte auf der Seite können es nicht
+// lesen, anders als den PIN im localStorage). Neuer PIN = alle Cookies ungültig.
+const SESSION_DAYS = 180;
+const SESSION_KEY = (() => {
+  const f = path.join(DATA_DIR, 'session.key');
+  try { const k = fs.readFileSync(f); if (k.length >= 32) return k; } catch { /* neu */ }
+  const k = crypto.randomBytes(32); fs.writeFileSync(f, k, { mode: 0o600 }); return k;
+})();
+const sessionSig = exp => crypto.createHmac('sha256', SESSION_KEY).update(`${exp}|${crypto.createHash('sha256').update(TEAM_PIN).digest('hex')}`).digest('base64url');
+const newSession = () => { const exp = Date.now() + SESSION_DAYS * 864e5; return `${exp}.${sessionSig(exp)}`; };
+function sessionOk(req) {
+  const m = String(req.headers.cookie || '').match(/(?:^|;\s*)tb_s=([0-9]{10,16})\.([A-Za-z0-9_-]{43})(?:;|$)/);
+  if (!m || Number(m[1]) < Date.now()) return false;
+  const want = Buffer.from(sessionSig(m[1])), got = Buffer.from(m[2]);
+  return want.length === got.length && crypto.timingSafeEqual(want, got);
+}
+function sessionCookie(req, value, maxAge) {
+  const https = String(req.headers['x-forwarded-proto'] || '').split(',').pop().trim() === 'https' || process.env.NODE_ENV === 'production';
+  return `tb_s=${value}; Path=/api/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${https ? '; Secure' : ''}`;
+}
+
 const fails = new Map();
 const goodIps = new Map();          // IP → letzter richtiger PIN (bleibt bei einer Sperre durchgelassen)
 let failsAll = { t: 0, n: 0 };
 const ipOf = req => String(req.headers['x-forwarded-for'] || '').split(',').map(s => s.trim()).filter(Boolean).pop() || req.socket.remoteAddress || '?';
-function pinOk(req) {
+function pinOk(req, given_ = null) {
   if (!TEAM_PIN) return true;
+  if (given_ === null && sessionOk(req)) return true;
   const ip = ipOf(req), now = Date.now();
   const f = fails.get(ip);
   if (f && now - f.t > 15 * 60e3) fails.delete(ip);
@@ -573,7 +595,7 @@ function pinOk(req) {
   // das Team nicht aussperren
   const known = now - (goodIps.get(ip) || 0) < 30 * 864e5;
   if ((fails.get(ip)?.n || 0) >= 8 || (failsAll.n >= 200 && !known)) throw new Bad('too many tries', 429);
-  const given = Buffer.from(String(req.headers['x-team-pin'] || ''));
+  const given = Buffer.from(String(given_ ?? req.headers['x-team-pin'] ?? ''));
   const want = Buffer.from(TEAM_PIN);
   const ok = given.length === want.length && crypto.timingSafeEqual(given, want);
   if (!ok) {
@@ -593,6 +615,18 @@ async function api(req, res, url) {
   const p = url.pathname.slice('/api/einkauf'.length);
 
   if (p === '/ping') return json(res, 200, { ok: true });
+
+  // PIN einmal prüfen → Cookie. Gleiche Sperre bei falschen Versuchen wie überall.
+  if (p === '/login' && req.method === 'POST') {
+    const body = await jsonBody(req);
+    if (!pinOk(req, String(body.pin ?? '').slice(0, 64))) return json(res, 401, { error: 'pin' });
+    res.setHeader('Set-Cookie', sessionCookie(req, newSession(), SESSION_DAYS * 86400));
+    return json(res, 200, { ok: true });
+  }
+  if (p === '/logout' && req.method === 'POST') {
+    res.setHeader('Set-Cookie', sessionCookie(req, '', 0));
+    return json(res, 200, { ok: true });
+  }
 
   // Fotos: Dateinamen sind zufällig, deshalb ohne PIN abrufbar (für <img>)
   const pm = p.match(/^\/photo\/([a-z0-9-]+\.jpg)$/);

@@ -46,7 +46,8 @@ export function forecast(requests, { now = Date.now(), ahead = 14, lookback = 12
     const last = list[list.length - 1];
     out.push({
       item, next: Math.round(next), every: Math.round(every / DAY * 10) / 10, times: times.length,
-      qty: Math.round(median(list.map(r => r.qty)) * 100) / 100, unit: last.unit,
+      // nur Einträge in derselben Einheit wie der letzte (10 Stück und 1 Karton nicht mischen)
+      qty: Math.round(median(list.filter(r => r.unit === last.unit).map(r => r.qty)) * 100) / 100, unit: last.unit,
     });
   }
   return out.sort((a, b) => a.next - b.next);

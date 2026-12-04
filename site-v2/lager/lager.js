@@ -169,13 +169,12 @@
   // ---------------------------------------------------------- Server
   async function call(method, url, body) {
     const headers = {};
-    if (pin) headers['x-team-pin'] = pin;
     if (body) headers['Content-Type'] = 'application/json';
     let r;
     try { r = await fetch(url.startsWith('/api/') ? url : '/api/lager' + url, { method, headers, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' }); }
     catch (e) { setOnline(false); throw e; }
     setOnline(true);
-    if (r.status === 401) { showPin(Boolean(pin)); throw new Error('pin'); }
+    if (r.status === 401) { showPin(false); throw new Error('pin'); }
     if (r.status === 429) { showPin(false, t('pinWait')); throw new Error('wait'); }
     let data = null;
     try { data = await r.json(); } catch { /* leer */ }
@@ -808,6 +807,20 @@
   }
 
   // ---------------------------------------------------------- PIN
+  // Anmelden: PIN einmal zum Server, der setzt ein HttpOnly-Cookie. Der PIN selbst
+  // wird nicht mehr im Browser gespeichert (alte Handys: einmal umstellen, dann löschen).
+  async function login(p) {
+    let r;
+    try { r = await fetch('/api/einkauf/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin: p }), cache: 'no-store' }); }
+    catch { setOnline(false); return 'offline'; }
+    setOnline(true);
+    return r.ok ? 'ok' : r.status === 429 ? 'wait' : 'wrong';
+  }
+  async function migratePin() {
+    const old = pin; if (!old) return;
+    pin = '';
+    if (await login(old) !== 'offline') { try { localStorage.removeItem('tb-ek-pin'); } catch { /* privat */ } }
+  }
   function showPin(wrong, msg) {
     if (pinShown) { const e = $('#pin .err'); if (e) e.textContent = msg || (wrong ? t('pinWrong') : ''); return; }
     pinShown = true;
@@ -816,7 +829,9 @@
     const err = h('p', { class: 'err', role: 'alert' }, msg || (wrong ? t('pinWrong') : ''));
     box.replaceChildren(h('span', { class: 'wordmark', 'aria-hidden': 'true' }), h('h1', null, t('pinTitle')), h('p', null, t('pinLead')),
       h('form', { onsubmit: async e => {
-        e.preventDefault(); pin = inp.value.trim(); store.set('tb-ek-pin', pin);
+        e.preventDefault();
+        const res = await login(inp.value.trim());
+        if (res !== 'ok') { err.textContent = res === 'wait' ? t('pinWait') : res === 'offline' ? '' : t('pinWrong'); return; }
         pinShown = false; box.hidden = true; await refresh();
       } }, inp, err, h('button', { type: 'submit', class: 'btn primary' }, t('go'))));
     box.hidden = false;
@@ -984,7 +999,7 @@
           const ph = !found && photos.get((r.foto || '').toLowerCase());
           if (ph) {
             const blob = await jpegOf(ph);
-            const res = await fetch('/api/einkauf/photo/' + made.id, { method: 'PUT', headers: { 'x-team-pin': pin, 'Content-Type': 'image/jpeg' }, body: blob });
+            const res = await fetch('/api/einkauf/photo/' + made.id, { method: 'PUT', headers: { 'Content-Type': 'image/jpeg' }, body: blob });
             if (!res.ok) throw new Error('photo');
           }
           const qty = parseNum(r.menge);
@@ -1232,7 +1247,7 @@
       try {
         const images = [];
         for (const f of files) images.push(await jpegB64(f, 2000));
-        const r = await fetch('/api/lager/invoice', { method: 'POST', headers: { 'x-team-pin': pin, 'Content-Type': 'application/json' },
+        const r = await fetch('/api/lager/invoice', { method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ images, by: me }) });
         const data = await r.json().catch(() => null);
         if (r.status === 401) { showPin(true); return; }
@@ -1323,7 +1338,7 @@
 
   document.documentElement.lang = lang; document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
   document.querySelectorAll('[data-t]').forEach(el => { el.textContent = t(el.dataset.t); });
-  refresh();
+  migratePin().then(refresh);
   setInterval(() => { if (!document.hidden && sheetWrap.hidden) refresh(); }, POLL_MS);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
   window.addEventListener('online', refresh);
