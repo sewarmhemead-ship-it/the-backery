@@ -1,8 +1,11 @@
 // Startbestand fürs Lager aus server/seed/lager-start.csv (+ Fotos in server/seed/fotos).
 // Läuft beim Serverstart, aber nur einmal pro Dateiinhalt (Prüfsumme wird gemerkt),
 // damit ein neuer Deploy den Bestand nicht doppelt einbucht.
-// Die Datei ist eine komplette Inventur: eine NEUE Fassung setzt den Bestand
-// erst auf null (alle Chargen weg, Artikel und Orte bleiben) und bucht dann neu ein.
+// Die Datei ist eine komplette Inventur. Beim allerersten Start wird sie eingebucht.
+// Eine geänderte Fassung wirkt NUR, wenn in server/seed/RESET ein neues Stichwort steht
+// (z. B. das Datum): dann Bestand auf null (Artikel und Orte bleiben) und neu einbuchen.
+// Jedes Stichwort wirkt einmal – so kann eine spätere Änderung an der Liste den echten
+// Bestand nie aus Versehen löschen oder verdoppeln.
 // Spalten: foto;name_de;name_en;name_it;name_ar;kategorie;einheit;ort;menge;ablauf
 import fs from 'node:fs';
 import path from 'node:path';
@@ -42,8 +45,14 @@ export function applySeed(deps) {
   const sum = crypto.createHash('sha256').update(text).digest('hex').slice(0, 16);
   if (deps.db.seeds.includes(sum)) return null;
 
+  const resetFile = path.join(deps.seedDir, 'RESET');
+  const token = fs.existsSync(resetFile) ? fs.readFileSync(resetFile, 'utf8').trim().slice(0, 60) : '';
+  deps.db.resets ||= [];
+  const first = !deps.db.seeds.length, fresh = token && !deps.db.resets.includes(token);
+  if (!first && !fresh) { console.log('seed: Liste geändert, aber kein neues Stichwort in seed/RESET – nichts eingebucht'); return null; }
+  if (token) deps.db.resets.push(token);
+  if (!first) deps.reset?.();
   const rows = parseCsv(text), errors = [];
-  deps.reset?.();
   let items = 0, batches = 0;
   const known = () => {
     const m = new Map();

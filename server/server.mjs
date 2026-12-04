@@ -50,7 +50,7 @@ const DEFAULT_IDS = new Set(DEFAULT_ITEMS.map(i => i.id));
 // ---------------------------------------------------------------- Daten
 fs.mkdirSync(PHOTO_DIR, { recursive: true });
 
-function emptyDb() { return { v: 1, custom: [], edits: {}, requests: [], subs: [], lastDaily: '', origin: '', boss: null, plans: [], lastClear: null, shops: DEFAULT_SHOPS.map(s => ({ ...s })), seeds: [] }; }
+function emptyDb() { return { v: 1, custom: [], edits: {}, requests: [], subs: [], lastDaily: '', origin: '', boss: null, plans: [], lastClear: null, shops: DEFAULT_SHOPS.map(s => ({ ...s })), seeds: [], resets: [] }; }
 
 function loadDb() {
   try {
@@ -68,6 +68,7 @@ function loadDb() {
       lastClear: raw.lastClear && Array.isArray(raw.lastClear.reqs) ? raw.lastClear : null,
       shops: Array.isArray(raw.shops) ? raw.shops : DEFAULT_SHOPS.map(s => ({ ...s })),
       seeds: Array.isArray(raw.seeds) ? raw.seeds : [],
+      resets: Array.isArray(raw.resets) ? raw.resets : [],
     };
   } catch (e) {
     if (e.code !== 'ENOENT') {
@@ -419,7 +420,7 @@ try {
       fs.copyFileSync(file, path.join(PHOTO_DIR, name));
       (db.edits[id] ||= {}).photo = `/api/einkauf/photo/${name}`;
     },
-    reset: () => lager.resetStock(),
+    reset: () => lager.resetStock(),   // nur, wenn seed/RESET ein neues Stichwort enthält (siehe seed.mjs)
     put: b => lager.actions.put(b),
     done() { changed(); lager.changed(); },
   });
@@ -518,6 +519,8 @@ if (activatePlans()) changed();
 const SEC_HEADERS = {
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'Strict-Transport-Security': 'max-age=31536000',
+  'Permissions-Policy': 'camera=(self), microphone=(), geolocation=()',
 };
 function send(res, status, body, headers = {}) {
   res.writeHead(status, { ...SEC_HEADERS, ...headers });
@@ -542,20 +545,27 @@ function readBody(req, limit) {
 }
 
 // PIN: falsche Versuche pro IP bremsen
+// IP: der LETZTE Eintrag in X-Forwarded-For stammt vom Proxy (Railway); die vorderen
+// kann jeder selbst mitschicken – damit ließe sich die Sperre sonst einfach umgehen.
 const fails = new Map();
-const ipOf = req => String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.socket.remoteAddress || '?';
+let failsAll = { t: 0, n: 0 };
+const ipOf = req => String(req.headers['x-forwarded-for'] || '').split(',').map(s => s.trim()).filter(Boolean).pop() || req.socket.remoteAddress || '?';
 function pinOk(req) {
   if (!TEAM_PIN) return true;
   const ip = ipOf(req), now = Date.now();
   const f = fails.get(ip);
   if (f && now - f.t > 15 * 60e3) fails.delete(ip);
-  if ((fails.get(ip)?.n || 0) >= 8) throw new Bad('too many tries', 429);
+  if (fails.size > 5000) fails.clear();
+  if (now - failsAll.t > 60 * 60e3) failsAll = { t: now, n: 0 };
+  // auch über viele IPs verteilt: höchstens 200 Fehlversuche pro Stunde insgesamt
+  if ((fails.get(ip)?.n || 0) >= 8 || failsAll.n >= 200) throw new Bad('too many tries', 429);
   const given = Buffer.from(String(req.headers['x-team-pin'] || ''));
   const want = Buffer.from(TEAM_PIN);
   const ok = given.length === want.length && crypto.timingSafeEqual(given, want);
   if (!ok) {
     const g = fails.get(ip) || { n: 0, t: now };
     g.n += 1; fails.set(ip, g);
+    failsAll.n += 1;
   } else fails.delete(ip);
   return ok;
 }

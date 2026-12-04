@@ -479,5 +479,10 @@ test('PIN brute force is slowed down', async () => {
   let last;
   for (let i = 0; i < 10; i++) last = (await api('/state', { pin: 'x' + i })).status;
   assert.equal(last, 429);
+  // eigene X-Forwarded-For-Einträge davor ändern nichts an der Sperre (der Proxy hängt die echte IP hinten an)
+  for (let i = 0; i < 10; i++) {
+    last = (await fetch(BASE + '/api/einkauf/state', { headers: { 'x-team-pin': 'y' + i, 'x-forwarded-for': `10.9.9.${i}, 203.0.113.7` } })).status;
+  }
+  assert.equal(last, 429);
 });
 
