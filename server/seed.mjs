@@ -48,16 +48,22 @@ export function applySeed(deps) {
   const resetFile = path.join(deps.seedDir, 'RESET');
   const token = fs.existsSync(resetFile) ? fs.readFileSync(resetFile, 'utf8').trim().slice(0, 60) : '';
   deps.db.resets ||= [];
-  const first = !deps.db.seeds.length, fresh = token && !deps.db.resets.includes(token);
+  // „erster Start“ nur, wenn das Lager wirklich leer ist. Ist nur die Einkaufsdatei verloren
+  // gegangen (Liste der eingebuchten Fassungen fehlt), darf nicht noch einmal gebucht werden.
+  const lagerEmpty = deps.isEmpty ? deps.isEmpty() : true;
+  if (!deps.db.seeds.length && !lagerEmpty && !token) { deps.db.seeds.push(sum); deps.done(); console.log('seed: Lager hat schon Bestand – Liste als eingebucht vermerkt'); return null; }
+  const first = !deps.db.seeds.length && lagerEmpty, fresh = token && !deps.db.resets.includes(token);
   if (!first && !fresh) { console.log('seed: Liste geändert, aber kein neues Stichwort in seed/RESET – nichts eingebucht'); return null; }
   const rows = parseCsv(text), errors = [];
-  // erst ALLE Zeilen prüfen; ist eine kaputt, wird nichts gelöscht und nichts eingebucht
+  // erst ALLE Zeilen prüfen; ist eine kaputt (oder die Liste leer), wird nichts gelöscht und nichts eingebucht
   const bad = rows.map((r, i) => {
     const why = deps.check?.(r);
     return why ? `Zeile ${i + 2}: ${why}` : null;
   }).filter(Boolean);
+  if (!rows.length) bad.push('Liste ohne Zeilen');
   if (bad.length) { console.error('seed: Liste nicht eingebucht, Fehler:', bad); return { items: 0, batches: 0, errors: bad }; }
-  if (token) deps.db.resets.push(token);
+  // alles oder nichts: scheitert beim Einbuchen doch eine Zeile, kommt der alte Stand zurück
+  const snap = deps.snapshot?.();
   if (!first) deps.reset?.();
   let items = 0, batches = 0;
   const known = () => {
@@ -87,6 +93,12 @@ export function applySeed(deps) {
       }
     } catch (e) { errors.push(`Zeile ${line}: ${e.message}`); }
   });
+  if (errors.length && snap) {
+    deps.restore(snap);
+    console.error('seed: Fehler beim Einbuchen – alter Stand wiederhergestellt', errors);
+    return { items: 0, batches: 0, errors };
+  }
+  if (token) deps.db.resets.push(token);
   deps.db.seeds.push(sum);
   deps.done();
   return { items, batches, errors };

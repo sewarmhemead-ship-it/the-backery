@@ -979,7 +979,14 @@
         return !why;
       });
       go.disabled = true;
-      const done = [], made_ = new Map();
+      const done = [], skipped = [], made_ = new Map();
+      // jede Zeile bekommt eine Kennung aus ihrem Inhalt: wird dieselbe Datei nach einem Fehler
+      // nochmal hochgeladen, bucht der Server die schon gebuchten Zeilen nicht doppelt
+      const opOf = async r => {
+        const txt = ['foto', 'name_de', 'name_en', 'name_it', 'name_ar', 'kategorie', 'einheit', 'ort', 'menge', 'ablauf'].map(k => String(r[k] || '').trim()).join('|');
+        const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(txt));
+        return 'imp:' + [...new Uint8Array(d)].slice(0, 12).map(b => b.toString(16).padStart(2, '0')).join('');
+      };
       for (let k = 0; k < todo.length; k++) {
         const { r, n } = todo[k];
         out.textContent = t('importProgress', { i: k + 1, n: todo.length });
@@ -1003,7 +1010,10 @@
             if (!res.ok) throw new Error('photo');
           }
           const qty = parseNum(r.menge);
-          if (qty > 0) await post('/put', { item: made.id, qty, unit: r.einheit, place: r.ort || undefined, exp: r.ablauf || null });
+          if (qty > 0) {
+            const res = await post('/put', { item: made.id, qty, unit: r.einheit, place: r.ort || undefined, exp: r.ablauf || null, op: await opOf(r) });
+            if (res?.already) { skipped.push(name); continue; }
+          }
           done.push(name);
         } catch (e) {
           if (e.message === 'pin') { go.disabled = false; return; }
@@ -1012,6 +1022,7 @@
       }
       go.disabled = false;
       out.replaceChildren(h('p', { class: 'imp-done' }, t('importDone', { n: done.length })));
+      if (skipped.length) out.append(h('p', { class: 'help' }, t('importSkipped', { n: skipped.length })));
       if (bad.length) out.append(h('ul', { class: 'imp-bad' }, bad.map(x => h('li', null, x))));
       render();
     }

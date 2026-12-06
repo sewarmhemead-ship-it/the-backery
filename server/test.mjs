@@ -1,3 +1,4 @@
+// Tests: node --test server/test.mjs server/test-data.mjs
 // Schnelltest:  node --test server/test.mjs
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';

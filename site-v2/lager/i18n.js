@@ -342,3 +342,8 @@ Object.assign(window.LAGER_I18N.de, { labelSw: 'QR-Etikett drucken', labelSwHelp
 Object.assign(window.LAGER_I18N.en, { labelSw: 'Print QR label', labelSwHelp: 'For goods without a barcode: one sticker per piece. The scanner recognises it.', labelBtn: 'Print QR label' });
 Object.assign(window.LAGER_I18N.it, { labelSw: 'Stampa etichetta QR', labelSwHelp: 'Per merce senza codice: uno sticker per pezzo. Lo scanner lo riconosce.', labelBtn: 'Stampa etichetta QR' });
 Object.assign(window.LAGER_I18N.ar, { labelSw: 'اطبع ملصق QR', labelSwHelp: 'للبضاعة اللي ما عليها باركود: ملصق على كل قطعة. السكانر بيعرفه.', labelBtn: 'اطبع ملصق QR' });
+
+Object.assign(window.LAGER_I18N.de, { importSkipped: '{n} Zeilen waren schon eingebucht und wurden nicht doppelt gebucht.' });
+Object.assign(window.LAGER_I18N.en, { importSkipped: '{n} rows were already stored and were not booked twice.' });
+Object.assign(window.LAGER_I18N.it, { importSkipped: '{n} righe erano già registrate e non sono state duplicate.' });
+Object.assign(window.LAGER_I18N.ar, { importSkipped: '{n} أسطر كانت متسجلة من قبل وما انحسبت مرتين.' });

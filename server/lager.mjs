@@ -76,21 +76,26 @@ const daysBetween = (a, b) => Math.round((Date.parse(b + 'T00:00:00Z') - Date.pa
  */
 export function createLager(deps) {
   const FILE = path.join(deps.dataDir, 'lager.json');
-  const empty = () => ({ v: 1, places: DEFAULT_PLACES.map(p => ({ ...p })), cfg: {}, batches: [], log: [], stored: [], subs: [], lastDaily: '', low: {}, codes: {}, sup: {}, dlv: [] });
+  const empty = () => ({ v: 1, places: DEFAULT_PLACES.map(p => ({ ...p })), cfg: {}, batches: [], log: [], stored: [], subs: [], lastDaily: '', low: {}, codes: {}, sup: {}, dlv: [], ops: [], removedSeedCodes: [] });
 
+  // Datenstand beim Start: ok | new | restored (aus Sicherung) | lost (kaputt, keine Sicherung)
+  let loadState = 'ok';
+  const parse = f => {
+    const raw = JSON.parse(fs.readFileSync(f, 'utf8'));
+    if (!raw || typeof raw !== 'object' || !Array.isArray(raw.batches)) throw new Error('bad shape');
+    const d = empty();
+    for (const k of Object.keys(d)) if (raw[k] !== undefined && typeof raw[k] === typeof d[k] && Array.isArray(raw[k]) === Array.isArray(d[k])) d[k] = raw[k];
+    return d;
+  };
   function load() {
-    try {
-      const raw = JSON.parse(fs.readFileSync(FILE, 'utf8'));
-      const d = empty();
-      for (const k of Object.keys(d)) if (raw[k] !== undefined && typeof raw[k] === typeof d[k] && Array.isArray(raw[k]) === Array.isArray(d[k])) d[k] = raw[k];
-      return d;
-    } catch (e) {
-      if (e.code !== 'ENOENT') {
-        const aside = `${FILE}.broken-${Date.now()}`;
-        try { fs.renameSync(FILE, aside); } catch { /* egal */ }
-        console.error('lager.json unreadable, moved to', aside, e.message);
-      }
-      return empty();
+    try { return parse(FILE); } catch (e) {
+      if (e.code === 'ENOENT') { loadState = 'new'; return empty(); }
+      const aside = `${FILE}.broken-${Date.now()}`;
+      try { fs.renameSync(FILE, aside); } catch { /* egal */ }
+      console.error('lager.json unreadable, moved to', aside, e.message);
+      // letzte Sicherung statt leerem Lager
+      try { const d = parse(path.join(deps.dataDir, 'lager.backup.json')); loadState = 'restored'; console.error('lager: Sicherung geladen'); return d; }
+      catch { loadState = 'lost'; console.error('lager: keine brauchbare Sicherung – leeres Lager'); return empty(); }
     }
   }
   let L = load();
@@ -242,6 +247,9 @@ export function createLager(deps) {
       const by = clean(b.by, 40), now = Date.now();
       // derselbe gekaufte Eintrag zweimal (Doppeltipp, Netz wiederholt): nur einmal einbuchen
       const req = b.req ? clean(b.req, 40) : '';
+      // op: Kennung der Buchung (Importzeile, Lieferscheinzeile …) – dieselbe op wirkt nur einmal
+      const op = b.op ? clean(b.op, 80) : '';
+      if (op && L.ops.some(x => x.id === op)) return { already: true, batch: L.ops.find(x => x.id === op).batch };
       if (req && L.stored.includes(req)) return { already: true };
       if (!L.cfg[item]?.unit && unit !== itemOf(item)?.unit) (L.cfg[item] ||= {}).unit = unit;
       let x = L.batches.find(y => y.item === item && y.place === place && y.unit === unit && y.exp === exp);
@@ -252,6 +260,7 @@ export function createLager(deps) {
         L.batches.push(x);
       }
       if (req) L.stored.push(req);
+      if (op) { L.ops.push({ id: op, at: now, batch: x.id }); if (L.ops.length > 5000) L.ops = L.ops.slice(-4000); }
       log(item, place, qty, unit, 'in', by);
       checkLow(item);
       return { batch: x.id };
@@ -397,7 +406,12 @@ export function createLager(deps) {
       if (!L.codes[code] && Object.keys(L.codes).length >= MAX_CODES) throw new Bad('too many codes');
       L.codes[code] = { item, per, at: Date.now(), by: clean(b.by, 40) };
     },
-    unlink(b) { delete L.codes[codeIn(b.code)]; },
+    unlink(b) {
+      const code = codeIn(b.code);
+      // ein entfernter Start-Barcode soll beim nächsten Neustart nicht wiederkommen
+      if (L.codes[code]?.by === 'Import' && !L.removedSeedCodes.includes(code)) L.removedSeedCodes.push(code);
+      delete L.codes[code];
+    },
 
     // ---------- Lieferungen (aus dem Lieferschein-Foto)
     // Zeile einem Artikel zuordnen. Merkt sich Lieferant+Artikelnummer und EAN,
@@ -475,12 +489,16 @@ export function createLager(deps) {
 
   // Inventur: Bestand auf null, Orte/Einstellungen/Abos bleiben
   function resetStock() { L.batches = []; L.low = {}; }
+  // für die Inventur: alles oder nichts
+  const snapshot = () => JSON.stringify(L);
+  function restore(snap) { L = JSON.parse(snap); }
+  const isEmpty = () => !L.batches.length && !L.log.length && !Object.keys(L.codes).length;
 
   function seedCode(code, item, per) {
-    if (L.codes[code] || !deps.itemExists(item) || !/^\d{8,14}$/.test(code)) return false;
+    if (L.codes[code] || L.removedSeedCodes.includes(code) || !deps.itemExists(item) || !/^\d{8,14}$/.test(code)) return false;
     L.codes[code] = { item, per, at: Date.now(), by: 'Import' };
     return true;
   }
 
-  return { actions, state, totals, changed, resetStock, addDelivery, seedCode, testPush, get version() { return L.v; } };
+  return { actions, state, totals, changed, resetStock, snapshot, restore, isEmpty, get loadState() { return loadState; }, addDelivery, seedCode, testPush, get version() { return L.v; } };
 }

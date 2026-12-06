@@ -24,6 +24,7 @@ import { aiReady, readInvoice } from './invoice.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const STATIC_DIR = path.resolve(process.env.STATIC_DIR || path.join(ROOT, 'site-v2'));
+const SEED_DIR = process.env.SEED_DIR || path.join(ROOT, 'server', 'seed');
 const DATA_DIR = path.resolve(process.env.DATA_DIR || path.join(ROOT, 'data'));
 const PHOTO_DIR = path.join(DATA_DIR, 'photos');
 const DB_FILE = path.join(DATA_DIR, 'einkauf.json');
@@ -52,10 +53,12 @@ fs.mkdirSync(PHOTO_DIR, { recursive: true });
 
 function emptyDb() { return { v: 1, custom: [], edits: {}, requests: [], subs: [], lastDaily: '', origin: '', boss: null, plans: [], lastClear: null, shops: DEFAULT_SHOPS.map(s => ({ ...s })), seeds: [], resets: [] }; }
 
-function loadDb() {
-  try {
-    const raw = JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
-    return {
+// Datenstand beim Start: ok | restored (aus Sicherung) | lost (kaputt, keine Sicherung)
+let dbState = 'ok';
+function parseDb(file) {
+  const raw = JSON.parse(fs.readFileSync(file, 'utf8'));
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('bad shape');
+  return {
       v: Number.isInteger(raw.v) ? raw.v : 1,
       custom: Array.isArray(raw.custom) ? raw.custom : [],
       edits: raw.edits && typeof raw.edits === 'object' ? raw.edits : {},
@@ -70,14 +73,16 @@ function loadDb() {
       seeds: Array.isArray(raw.seeds) ? raw.seeds : [],
       resets: Array.isArray(raw.resets) ? raw.resets : [],
     };
-  } catch (e) {
-    if (e.code !== 'ENOENT') {
-      // kaputte Datei nicht überschreiben, sondern zur Seite legen
-      const aside = `${DB_FILE}.broken-${Date.now()}`;
-      try { fs.renameSync(DB_FILE, aside); } catch { /* egal */ }
-      console.error('einkauf.json unreadable, moved to', aside, e.message);
-    }
-    return emptyDb();
+}
+function loadDb() {
+  try { return parseDb(DB_FILE); } catch (e) {
+    if (e.code === 'ENOENT') return emptyDb();
+    // kaputte Datei nicht überschreiben, sondern zur Seite legen und die letzte Sicherung nehmen
+    const aside = `${DB_FILE}.broken-${Date.now()}`;
+    try { fs.renameSync(DB_FILE, aside); } catch { /* egal */ }
+    console.error('einkauf.json unreadable, moved to', aside, e.message);
+    try { const d = parseDb(path.join(DATA_DIR, 'einkauf.backup.json')); dbState = 'restored'; console.error('einkauf: Sicherung geladen'); return d; }
+    catch { dbState = 'lost'; console.error('einkauf: keine brauchbare Sicherung'); return emptyDb(); }
   }
 }
 
@@ -87,7 +92,13 @@ let lastBackup = 0;
 function prune() {
   const cutoff = Date.now() - KEEP_DONE_DAYS * 864e5;
   db.requests = db.requests.filter(r => r.st === 'open' || (r.doneAt || 0) > cutoff);
-  if (db.requests.length > MAX_REQUESTS) db.requests = db.requests.slice(-MAX_REQUESTS);
+  // Grenze nur fürs Archiv: offene Einträge werden nie weggekürzt
+  if (db.requests.length > MAX_REQUESTS) {
+    const open = db.requests.filter(r => r.st === 'open');
+    const closed = db.requests.filter(r => r.st !== 'open').slice(-Math.max(0, MAX_REQUESTS - open.length));
+    const keep = new Set([...open, ...closed]);
+    db.requests = db.requests.filter(r => keep.has(r));
+  }
 }
 
 // sofort und atomar speichern (Datei ist klein, Änderungen sind selten)
@@ -403,7 +414,7 @@ const lager = createLager({
 // Startbestand aus server/seed einbuchen (einmal pro Dateiinhalt)
 try {
   const r = process.env.SEED === '0' ? null : applySeed({
-    seedDir: path.join(ROOT, 'server', 'seed'), db,
+    seedDir: SEED_DIR, db,
     items: allItems,
     addItem(row) {
       const names = Object.fromEntries(['de', 'en', 'it', 'ar'].map(l => [l, clean(row['name_' + l], 60)]).filter(([, v]) => v));
@@ -423,19 +434,23 @@ try {
     check(row) {
       if (!['de', 'en', 'it', 'ar'].some(l => clean(row['name_' + l], 60))) return 'name';
       const qty = Number(String(row.menge || '').replace(',', '.'));
-      if (!(qty >= 0)) return 'menge';
+      if (!(qty >= 0) || qty > 99999) return 'menge';
+      if (qty > 0 && !row.ort) return 'ort fehlt';
       if (row.ort && !lager.state(0).places.some(p => p.id === row.ort)) return 'ort';
       if (row.ablauf && !validDay(row.ablauf)) return 'ablauf';
       if (row.einheit && !UNITS[row.einheit]) return 'einheit';
       return null;
     },
-    reset: () => lager.resetStock(),   // nur, wenn seed/RESET ein neues Stichwort enthält (siehe seed.mjs)
+    reset: () => lager.resetStock(),
+    snapshot: () => lager.snapshot(),
+    restore: snap => lager.restore(snap),
+    isEmpty: () => lager.isEmpty(),   // nur, wenn seed/RESET ein neues Stichwort enthält (siehe seed.mjs)
     put: b => lager.actions.put(b),
     done() { changed(); lager.changed(); },
   });
   if (r) console.log(`seed: ${r.items} Artikel neu, ${r.batches} Chargen eingebucht`, r.errors.length ? r.errors : '');
   if (process.env.SEED !== '0') {
-    const n = applyCodes({ seedDir: path.join(ROOT, 'server', 'seed'), items: allItems, seedCode: (c, i, p) => lager.seedCode(c, i, p) });
+    const n = applyCodes({ seedDir: SEED_DIR, items: allItems, seedCode: (c, i, p) => lager.seedCode(c, i, p) });
     if (n) { lager.changed(); console.log(`seed: ${n} Barcodes verknüpft`); }
   }
 } catch (e) { console.error('seed failed', e); }
@@ -614,7 +629,7 @@ function pinOk(req, given_ = null) {
 async function api(req, res, url) {
   const p = url.pathname.slice('/api/einkauf'.length);
 
-  if (p === '/ping') return json(res, 200, { ok: true });
+  if (p === '/ping') return json(res, 200, { ok: true, data: { einkauf: dbState, lager: lager.loadState } });
 
   // PIN einmal prüfen → Cookie. Gleiche Sperre bei falschen Versuchen wie überall.
   if (p === '/login' && req.method === 'POST') {
