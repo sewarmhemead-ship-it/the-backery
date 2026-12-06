@@ -81,11 +81,16 @@
   /* ---------- 3b. Foto antippen: der große Teller zeigt dieses Gericht ---------- */
   const bigPlate = document.getElementById('big-plate');
   const thumbs = [...document.querySelectorAll('.thumb')];
+  // nur der zuletzt gewählte Teller zählt (schnell hin und her: kein altes Bild hinterher)
+  let plateTimer = null, plateWant = bigPlate ? bigPlate.getAttribute('src') : null;
   function showPlate(btn) {
-    if (bigPlate.getAttribute('src') === btn.dataset.plate) return;
+    if (plateWant === btn.dataset.plate) return;
+    plateWant = btn.dataset.plate;
     thumbs.forEach(t => t.classList.toggle('on', t === btn));
+    clearTimeout(plateTimer);
+    if (bigPlate.getAttribute('src') === plateWant) { bigPlate.classList.remove('swap'); return; }
     bigPlate.classList.add('swap');
-    setTimeout(() => { bigPlate.src = btn.dataset.plate; bigPlate.classList.remove('swap'); }, reduce ? 0 : 220);
+    plateTimer = setTimeout(() => { bigPlate.src = plateWant; bigPlate.classList.remove('swap'); }, reduce ? 0 : 220);
   }
   thumbs.forEach(t => {
     t.addEventListener('click', () => showPlate(t));
@@ -227,11 +232,13 @@
   }
   requestAnimationFrame(loaderFrame);
 
-  let lastY = -1;
+  let lastY = -1, drawn = '';
   function frame(now) {
-    const t = now / 1000, y = scrollY, vw = innerWidth, vh = innerHeight;
+    // weniger Bewegung gewünscht: stehendes Bild, neu zeichnen nur bei Scrollen/Größenänderung
+    const t = reduce ? 0 : now / 1000, y = scrollY, vw = innerWidth, vh = innerHeight;
     if (y !== lastY) { motion(y, vh); lastY = y; }
-    place(t, y, vw, vh);
+    const key = `${y}|${vw}|${vh}`;
+    if (!reduce || key !== drawn) { place(t, y, vw, vh); drawn = key; }
     requestAnimationFrame(frame);
   }
   const ready = [BODY, LEG_F, LEG_B].map(i => i.complete ? null : new Promise(r => { i.onload = r; i.onerror = r; }));

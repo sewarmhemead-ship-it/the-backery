@@ -22,11 +22,21 @@ const BEHOLD_FEED_ID = '';
     .then(data => {
       const posts = (Array.isArray(data) ? data : data.posts || []).slice(0, 6);
       if (!posts.length) return;
-      grid.innerHTML = posts.map(p => {
-        const src = (p.sizes && p.sizes.medium && p.sizes.medium.mediaUrl) || p.thumbnailUrl || p.mediaUrl;
-        const alt = (p.prunedCaption || p.caption || 'Instagram').slice(0, 90).replace(/"/g, '&quot;');
-        return `<a class="tile" href="${p.permalink}" target="_blank" rel="noopener"><img src="${src}" alt="${alt}" loading="lazy"></a>`;
-      }).join('');
+      // Elemente bauen statt HTML-Text: Inhalte vom Feed können so nichts ausführen.
+      // Nur https-Links, Beiträge nur auf instagram.com.
+      const httpsUrl = (u, host) => { try { const x = new URL(u); return x.protocol === 'https:' && (!host || x.hostname === host || x.hostname.endsWith('.' + host)) ? x.href : null; } catch { return null; } };
+      const tiles = posts.map(p => {
+        const src = httpsUrl((p.sizes && p.sizes.medium && p.sizes.medium.mediaUrl) || p.thumbnailUrl || p.mediaUrl);
+        const href = httpsUrl(p.permalink, 'instagram.com');
+        if (!src || !href) return null;
+        const a = document.createElement('a');
+        a.className = 'tile'; a.href = href; a.target = '_blank'; a.rel = 'noopener';
+        const img = document.createElement('img');
+        img.src = src; img.alt = String(p.prunedCaption || p.caption || 'Instagram').slice(0, 90); img.loading = 'lazy';
+        a.append(img);
+        return a;
+      }).filter(Boolean);
+      if (tiles.length) grid.replaceChildren(...tiles);
     })
     .catch(() => { /* بيضل يعرض الصور الاحتياطية */ });
 })();

@@ -72,7 +72,10 @@ site/assets/js/menu-data.js
 
 ## كيف ترفع الموقع
 
-### أسهل طريقة، سحب وإفلات
+> **الموقع الشغّال بينرفع لحاله على Railway** كل ما ينرفع شي على فرع `main` (مجلد `site-v2/` مع السيرفر). ما في شي تعمله بإيدك.
+> الطريقة تحت (Netlify، مجلد `site/`) هي **للنسخة القديمة بس**.
+
+### النسخة القديمة: سحب وإفلات
 
 1. روح على [app.netlify.com/drop](https://app.netlify.com/drop)
 2. اسحب مجلد **`site`** كامل وارميه بالصفحة
@@ -89,7 +92,10 @@ site/assets/js/menu-data.js
 
 ## كيف تطلّع الـQR
 
-بعد ما يصير عندك الرابط النهائي:
+> سكربت `tools/make-qr.py` ومجلد `qr/` **مش موجودين بالمستودع** حالياً. إذا بدك QR للرابط الحالي
+> (`https://the-backery-production-99c3.up.railway.app/`)، اطلبه أو استعمل أي مولّد QR.
+
+الأمر القديم كان:
 
 ```bash
 python tools/make-qr.py https://the-bakery-salzburg.netlify.app
