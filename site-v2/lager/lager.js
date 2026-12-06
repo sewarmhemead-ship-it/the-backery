@@ -548,6 +548,8 @@
       onclick: () => { label = !label; store.set('tb-label', label ? '1' : '0'); labelSw.setAttribute('aria-checked', String(label)); } }, h('i'), h('span', null, t('labelSw'), h('small', null, t('labelSwHelp'))));
 
     let saving = false;
+    // eine Kennung pro geöffnetem Formular: zweimal Speichern (Netz wiederholt) bucht einmal
+    const formOp = 'f:' + (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(36).slice(2));
     async function save() {
       if (saving) return;   // Doppeltipp
       err.textContent = '';
@@ -557,10 +559,10 @@
       takeName();
       saving = true;
       try {
-        const r = await post('/put', { item: id, qty, unit, place, exp, req: o.req || undefined });
+        const r = await post('/put', { item: id, qty, unit, place, exp, req: o.req || undefined, op: o.op || formOp });
         closeSheet();
         if (r?.already) toast(t('storedIn', { n: nameOf(it), p: placeName(placeById(place)) }));
-        else toast(t('storedIn', { n: nameOf(it), p: placeName(placeById(place)) }), t('undoBtn'), () => undoPut(r.batch, qty, o.req));
+        else toast(t('storedIn', { n: nameOf(it), p: placeName(placeById(place)) }), t('undoBtn'), () => undoPut(r.mv));
         if (o.after) await o.after(qty);
         if (label) printLabel(id, { exp, place, copies: unit === 'stk' ? qty : 1 });
       } catch (e) { err.textContent = errText(e); }
@@ -577,8 +579,11 @@
     ];
   }
   // genau die Charge zurücknehmen, in die gerade gebucht wurde (zählt nicht als Verbrauch)
-  async function undoPut(batch, qty, req) {
-    try { await post('/unput', { batch, qty, req: req || undefined }); toast(t('undone')); } catch { toast(t('error')); }
+  let undoing = false;
+  async function undoPut(mv) {
+    if (undoing) return;
+    undoing = true;
+    try { await post('/unput', { mv }); toast(t('undone')); } catch { toast(t('error')); } finally { undoing = false; }
   }
 
   function formOut(it, o, err) {
@@ -593,13 +598,20 @@
     const pool = () => all.filter(b => b.unit === unit && (!only || b.place === only));
     const st = stepper(o.qty || 1, () => unit, t('howMuch'), () => hint());
     const hintEl = h('p', { class: 'fefo' });
+    const allBtn = h('button', { type: 'button', class: 'btn ghost full' });
+    const poolSum = () => round(pool().reduce((s, b) => s + b.qty, 0));
+    // welche Chargen würden genommen (zuerst die, die am frühesten abläuft)
+    const plan = want => { const out = []; for (const b of pool()) { if (want <= 0) break; const x = Math.min(b.qty, want); want = round(want - x); out.push({ b, x }); } return out; };
+    let okExpired = false;
     function hint() {
-      let want = st.get(); const from = [];
-      for (const b of pool()) { if (want <= 0) break; const x = Math.min(b.qty, want); want = round(want - x); from.push(`${num(x)} ${t('from')} ${placeName(placeById(b.place))}`); }
-      hintEl.replaceChildren(h('span', { html: ICON.out }), h('span', null, from.length ? from.join(', ') : t('nothingHere')));
-      hintEl.classList.toggle('warn', want > 0);
+      const from = plan(st.get()), left = round(st.get() - from.reduce((s, f) => s + f.x, 0));
+      const old = from.filter(f => expState(f.b) === 'expired');
+      hintEl.replaceChildren(h('span', { html: ICON.out }), h('span', null, from.length ? from.map(f => `${num(f.x)} ${t('from')} ${placeName(placeById(f.b.place))}`).join(', ') : t('nothingHere')),
+        old.length ? h('b', { class: 'fefo-old' }, ' · ' + t('takeExpiredWarn')) : null);
+      hintEl.classList.toggle('warn', left > 0 || old.length > 0);
+      // „Alles“ zeigt immer genau das, was gerade gewählt ist
+      allBtn.textContent = t('takeAll', { q: `${num(poolSum())} ${unitOf(unit)}` });
     }
-    hint();
     const rows = h('div', { class: 'rows brows' }, all.map((b, i) => {
       const p = placeById(b.place);
       return h('div', { class: 'brow', 'data-s': expState(b), 'aria-current': only === b.place ? 'true' : null },
@@ -609,24 +621,31 @@
           h('span', { class: 'brow-q' }, `${num(b.qty)} ${unitOf(b.unit)}`)),
         h('button', { type: 'button', class: 'brow-edit', 'aria-label': t('fix'), html: ICON.edit, onclick: () => openBatch(b.id) }));
     }));
+    hint();
+    let saving = false;
     async function save(qty) {
+      if (saving) return;
       err.textContent = '';
       if (!qty) { err.textContent = t('eQty'); return; }
+      // abgelaufene Charge nur nach Bestätigung (Datum allein sagt nicht, ob es noch gut ist)
+      if (!okExpired && plan(qty).some(f => expState(f.b) === 'expired')) { okExpired = true; err.textContent = t('takeExpiredConfirm'); return; }
       takeName();
+      saving = true;
       try {
         const r = await post('/take', { item: id, qty, unit, place: only || undefined });
         closeSheet();
         toast(t('taken', { q: `${num(r.taken)} ${unitOf(unit)}`, n: nameOf(it) }));
       } catch (e) { err.textContent = errText(e); }
+      finally { saving = false; }
     }
-    const sum = round(pool().reduce((s, b) => s + b.qty, 0));
+    allBtn.addEventListener('click', () => save(poolSum()));
     return [
       h('label', { class: 'lbl' }, t('batches'), h('small', null, t('tapToPick'))), rows,
       h('label', { class: 'lbl' }, t('howMuchOut')), st.el, hintEl,
       nameField(),
       h('div', { class: 'actions' },
         h('button', { type: 'button', class: 'btn primary', onclick: () => save(st.get()) }, h('span', { html: ICON.out }), t('takeOut')),
-        h('button', { type: 'button', class: 'btn ghost full', onclick: () => save(round(pool().reduce((s, b) => s + b.qty, 0))) }, t('takeAll', { q: `${num(sum)} ${unitOf(unit)}` }))),
+        allBtn),
     ];
   }
 
@@ -672,8 +691,19 @@
         .map(p => h('option', { value: p.id, selected: p.id === place }, placeName(p))))));
     const dateIn = h('input', { type: 'date', class: 'field', value: exp || '', onchange: () => { exp = dateIn.value || null; } });
     const err = h('p', { class: 'err', role: 'alert' });
+    // nur geänderte Felder schicken; bei der Menge mitsagen, von welchem Stand wir ausgehen –
+    // hat inzwischen jemand entnommen, lehnt der Server ab statt die alte Zahl zurückzuschreiben
     async function save() {
-      try { await post('/fix', { batch: b.id, qty: st.get(), place, exp }); closeSheet(); toast(t('saved')); } catch (e) { err.textContent = errText(e); }
+      const body = { batch: b.id };
+      if (st.get() !== b.qty) { body.qty = st.get(); body.ifQty = b.qty; }
+      if (place !== b.place) body.place = place;
+      if ((exp || null) !== (b.exp || null)) body.exp = exp;
+      if (Object.keys(body).length === 1) { closeSheet(); return; }
+      try { await post('/fix', body); closeSheet(); toast(t('saved')); }
+      catch (e) {
+        if (e.message === 'changed') { await call('GET', '/state?v='); openBatch(b.id); toast(t('fixChanged')); return; }
+        err.textContent = errText(e);
+      }
     }
     let sure = false;
     openSheet(

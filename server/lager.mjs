@@ -76,7 +76,7 @@ const daysBetween = (a, b) => Math.round((Date.parse(b + 'T00:00:00Z') - Date.pa
  */
 export function createLager(deps) {
   const FILE = path.join(deps.dataDir, 'lager.json');
-  const empty = () => ({ v: 1, places: DEFAULT_PLACES.map(p => ({ ...p })), cfg: {}, batches: [], log: [], stored: [], subs: [], lastDaily: '', low: {}, codes: {}, sup: {}, dlv: [], ops: [], removedSeedCodes: [] });
+  const empty = () => ({ v: 1, places: DEFAULT_PLACES.map(p => ({ ...p })), cfg: {}, batches: [], log: [], stored: [], subs: [], lastDaily: '', low: {}, codes: {}, sup: {}, dlv: [], ops: [], removedSeedCodes: [], recv: {} });
 
   // Datenstand beim Start: ok | new | restored (aus Sicherung) | lost (kaputt, keine Sicherung)
   let loadState = 'ok';
@@ -106,6 +106,8 @@ export function createLager(deps) {
     L.log = L.log.filter(x => x.at > cut).slice(-MAX_LOG);
     const doneIds = new Set(deps.recentDone(Date.now() - 30 * 864e5).map(r => r.id));
     L.stored = L.stored.filter(id => doneIds.has(id));
+    for (const id of Object.keys(L.recv)) if (!doneIds.has(id)) delete L.recv[id];
+    L.ops = L.ops.filter(o => o.at > Date.now() - 30 * 864e5);
     const tmp = `${FILE}.tmp`;
     fs.writeFileSync(tmp, JSON.stringify(L));
     if (Date.now() - lastBackup > 6 * 36e5 && fs.existsSync(FILE)) {
@@ -249,9 +251,17 @@ export function createLager(deps) {
       const req = b.req ? clean(b.req, 40) : '';
       // op: Kennung der Buchung (Importzeile, Lieferscheinzeile …) – dieselbe op wirkt nur einmal
       const op = b.op ? clean(b.op, 80) : '';
-      if (op && L.ops.some(x => x.id === op)) return { already: true, batch: L.ops.find(x => x.id === op).batch };
+      if (op && L.ops.some(x => x.id === op)) { const o = L.ops.find(x => x.id === op); return { already: true, batch: o.batch, mv: o.id }; }
       if (req && L.stored.includes(req)) return { already: true };
-      if (!L.cfg[item]?.unit && unit !== itemOf(item)?.unit) (L.cfg[item] ||= {}).unit = unit;
+      // gekaufter Eintrag: Teilmengen zählen, erst bei voller Menge als eingelagert gelten
+      const bought = req ? deps.recentDone(0).find(r => r.id === req) : null;
+      // Einheit nie stillschweigend wechseln, solange Bestand in einer anderen Einheit liegt
+      // (sonst fällt der alte Bestand aus Summe, Mindestbestand und Verbrauch heraus)
+      const cur = cfgOf(item).unit;
+      if (unit !== cur) {
+        if (L.batches.some(y => y.item === item && y.unit === cur && y.qty > 0)) throw new Bad('unit in use', 409);
+        (L.cfg[item] ||= {}).unit = unit;
+      }
       let x = L.batches.find(y => y.item === item && y.place === place && y.unit === unit && y.exp === exp);
       if (x) { x.qty = round(x.qty + qty); x.upd = now; }
       else {
@@ -259,21 +269,40 @@ export function createLager(deps) {
         x = { id: newId('b'), item, place, qty, unit, exp, at: now, upd: now, by };
         L.batches.push(x);
       }
-      if (req) L.stored.push(req);
-      if (op) { L.ops.push({ id: op, at: now, batch: x.id }); if (L.ops.length > 5000) L.ops = L.ops.slice(-4000); }
+      if (req) {
+        L.recv[req] = round((L.recv[req] || 0) + qty);
+        // andere Einheit als beim Kauf (Karton gekauft, Stück eingelagert): nicht vergleichbar → erledigt
+        if (!bought || bought.unit !== unit || L.recv[req] >= bought.qty) L.stored.push(req);
+      }
+      // jede Einlagerung bekommt eine Kennung, damit „Rückgängig“ genau sie und nur einmal zurücknimmt
+      const mv = op || newId('m');
+      L.ops.push({ id: mv, at: now, batch: x.id, qty, req: req || undefined });
+      if (L.ops.length > 5000) L.ops = L.ops.slice(-4000);
       log(item, place, qty, unit, 'in', by);
       checkLow(item);
-      return { batch: x.id };
+      return { batch: x.id, mv };
     },
     // Einlagern rückgängig: genau aus der Charge, in die gebucht wurde (kein Verbrauch)
     unput(b) {
-      const x = batchIn(b);
-      const qty = Math.min(qtyOf(b.qty) || 0, x.qty); if (!qty) throw new Bad('bad qty');
-      x.qty = round(x.qty - qty);
-      log(x.item, x.place, -qty, x.unit, 'undo', b.by);
-      if (b.req) L.stored = L.stored.filter(id => id !== String(b.req));
+      const o = L.ops.find(y => y.id === String(b.mv || ''));
+      if (!o) throw new Bad('not found', 404);
+      if (o.undone) return { already: true };
+      const x = L.batches.find(y => y.id === o.batch);
+      // was inzwischen schon entnommen wurde, kann nicht zurückgenommen werden
+      const qty = x ? Math.min(o.qty, x.qty) : 0;
+      if (qty > 0) {
+        x.qty = round(x.qty - qty);
+        log(x.item, x.place, -qty, x.unit, 'undo', b.by);
+      }
+      o.undone = true;
+      if (o.req) {
+        L.recv[o.req] = round(Math.max(0, (L.recv[o.req] || 0) - qty));
+        // nur wieder „einzulagern“, wenn wirklich alles zurückgenommen wurde
+        if (qty === o.qty) L.stored = L.stored.filter(id => id !== o.req);
+      }
       L.batches = L.batches.filter(y => y.qty > 0);
-      checkLow(x.item);
+      if (x) checkLow(x.item);
+      return { undone: qty };
     },
     // Entnehmen: aus einer bestimmten Charge oder automatisch (was zuerst abläuft)
     take(b) {
@@ -311,6 +340,8 @@ export function createLager(deps) {
       // erst alles prüfen, dann ändern – sonst bleibt bei einem Fehler eine halbe Änderung im Speicher
       const q = b.qty !== undefined ? qtyOf(b.qty, true) : undefined;
       if (q === null) throw new Bad('bad qty');
+      // Menge gezählt auf Basis eines älteren Stands? Dann nicht überschreiben.
+      if (q !== undefined && b.ifQty !== undefined && round(Number(b.ifQty)) !== x.qty) throw new Bad('changed', 409);
       const e = b.exp !== undefined ? expIn(b.exp) : undefined;
       const to = b.place !== undefined && b.place !== x.place ? placeIn(b) : undefined;
       if (q !== undefined) {
@@ -331,16 +362,24 @@ export function createLager(deps) {
     },
     // Einstellungen pro Artikel
     cfg(b) {
-      const item = itemIn(b), c = L.cfg[item] || (L.cfg[item] = {});
-      if (b.min !== undefined) { const q = qtyOf(b.min, true); if (q === null) throw new Bad('bad min'); c.min = q; }
-      if (b.target !== undefined) { const q = qtyOf(b.target, true); if (q === null) throw new Bad('bad target'); c.target = q; }
-      if (b.auto !== undefined) c.auto = !!b.auto;
-      if (b.warn !== undefined) { const w = Number(b.warn); if (!Number.isInteger(w) || w < 0 || w > 60) throw new Bad('bad warn'); c.warn = w; }
+      const item = itemIn(b);
+      // erst alles prüfen, dann schreiben
+      const min = b.min !== undefined ? qtyOf(b.min, true) : undefined;
+      if (min === null) throw new Bad('bad min');
+      const target = b.target !== undefined ? qtyOf(b.target, true) : undefined;
+      if (target === null) throw new Bad('bad target');
+      const warn = b.warn !== undefined ? Number(b.warn) : undefined;
+      if (warn !== undefined && (!Number.isInteger(warn) || warn < 0 || warn > 60)) throw new Bad('bad warn');
       if (b.unit !== undefined) {
         if (!deps.units[b.unit]) throw new Bad('bad unit');
         if (L.batches.some(x => x.item === item && x.unit !== b.unit)) throw new Bad('unit in use', 409);
-        c.unit = b.unit;
       }
+      const c = L.cfg[item] || (L.cfg[item] = {});
+      if (min !== undefined) c.min = min;
+      if (target !== undefined) c.target = target;
+      if (b.auto !== undefined) c.auto = !!b.auto;
+      if (warn !== undefined) c.warn = warn;
+      if (b.unit !== undefined) c.unit = b.unit;
       checkLow(item);
     },
     // Ort anlegen (ohne id) oder ändern (mit id)
@@ -461,9 +500,10 @@ export function createLager(deps) {
       low: Object.keys(L.low).filter(deps.itemExists),
       listed: [...new Set([...Object.keys(L.cfg), ...L.batches.map(b => b.item)])].filter(id => deps.openRequest(id)),
       toStore: deps.recentDone(since).filter(r => !stored.has(r.id) && deps.itemExists(r.item))
-        .map(({ id, item, qty, unit, doneAt, doneBy }) => ({ id, item, qty, unit, doneAt, doneBy })),
+        .map(({ id, item, qty, unit, doneAt, doneBy }) => ({ id, item, qty: round(Math.max(0, qty - (L.recv[id] || 0))), unit, doneAt, doneBy, got: L.recv[id] || 0 }))
+        .filter(r => r.qty > 0),
       // Verbrauch der letzten 30 Tage (für „reicht noch etwa … Tage“) und Abfall diesen Monat
-      use30: L.log.filter(x => x.why === 'out' && x.at > Date.now() - 30 * 864e5)
+      use30: L.log.filter(x => x.why === 'out' && x.at > Date.now() - 30 * 864e5 && x.unit === cfgOf(x.item).unit)
         .reduce((m, x) => { m[x.item] = round((m[x.item] || 0) - x.d); return m; }, {}),
       wasteMonth: L.log.filter(x => x.why === 'waste' && x.at >= monthStart).length,
       codes: Object.fromEntries(Object.entries(L.codes).filter(([, c]) => deps.itemExists(c.item)).map(([k, c]) => [k, { item: c.item, per: c.per }])),

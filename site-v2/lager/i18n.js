@@ -347,3 +347,13 @@ Object.assign(window.LAGER_I18N.de, { importSkipped: '{n} Zeilen waren schon ein
 Object.assign(window.LAGER_I18N.en, { importSkipped: '{n} rows were already stored and were not booked twice.' });
 Object.assign(window.LAGER_I18N.it, { importSkipped: '{n} righe erano già registrate e non sono state duplicate.' });
 Object.assign(window.LAGER_I18N.ar, { importSkipped: '{n} أسطر كانت متسجلة من قبل وما انحسبت مرتين.' });
+
+Object.assign(window.LAGER_I18N.de, { takeExpiredWarn: 'Datum überschritten – erst prüfen', takeExpiredConfirm: 'Diese Charge hat ihr Datum überschritten. Erst anschauen – ist sie noch gut, nochmal tippen.' });
+Object.assign(window.LAGER_I18N.en, { takeExpiredWarn: 'past its date – check first', takeExpiredConfirm: 'This batch is past its date. Check it first – if it is still good, tap again.' });
+Object.assign(window.LAGER_I18N.it, { takeExpiredWarn: 'data superata – controlla prima', takeExpiredConfirm: 'Questo lotto ha superato la data. Controllalo – se è ancora buono, tocca di nuovo.' });
+Object.assign(window.LAGER_I18N.ar, { takeExpiredWarn: 'التاريخ خالص – شيك عليها أول', takeExpiredConfirm: 'هالدفعة تاريخها خالص. شيك عليها أول – إذا لسا منيحة، اكبس كمان مرة.' });
+
+Object.assign(window.LAGER_I18N.de, { fixChanged: 'Inzwischen hat jemand etwas entnommen. Die Menge ist neu geladen – bitte nochmal prüfen.' });
+Object.assign(window.LAGER_I18N.en, { fixChanged: 'Someone took something in the meantime. The amount was reloaded – please check again.' });
+Object.assign(window.LAGER_I18N.it, { fixChanged: 'Nel frattempo qualcuno ha prelevato. La quantità è stata ricaricata – controlla di nuovo.' });
+Object.assign(window.LAGER_I18N.ar, { fixChanged: 'حدا سحب شي بهالوقت. الكمية انحدّثت – شيك عليها كمان مرة.' });

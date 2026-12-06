@@ -491,14 +491,44 @@ test('lager: same purchase stored once, undo hits the right batch, failed fix ch
   const sum = s => s.batches.filter(b => b.item === 'steckruebe').reduce((a, b) => a + b.qty, 0);
   assert.equal(sum(again), 5, 'not 8');
   // rückgängig: aus der neuen Charge, die alte (früher ablaufende) bleibt
-  let s = await (await lg('/unput', { batch: r.batch, qty: 3, req })).json();
+  let s = await (await lg('/unput', { mv: r.mv })).json();
   assert.deepEqual(s.batches.filter(b => b.item === 'steckruebe').map(b => [b.qty, b.exp]), [[2, vday(3)]]);
   assert.ok(s.toStore.some(x => x.id === req), 'offered for storing again');
+  // zweites Rückgängig derselben Einlagerung ändert nichts
+  s = await (await lg('/unput', { mv: r.mv })).json();
+  assert.equal(sum(s), 2);
   // Korrektur mit falschem Ort: Menge bleibt unverändert
   const b = s.batches.find(x => x.item === 'steckruebe');
   assert.equal((await lg('/fix', { batch: b.id, qty: 9, place: 'nope' })).status, 400);
   s = await (await lg('/state')).json();
   assert.equal(s.batches.find(x => x.id === b.id).qty, 2);
+  // Menge auf Basis eines alten Stands (jemand hat inzwischen entnommen) → 409, nichts geändert
+  await lg('/take', { item: 'steckruebe', qty: 1 });
+  r = await lg('/fix', { batch: b.id, qty: 9, ifQty: 2, exp: vday(30) });
+  assert.equal(r.status, 409);
+  s = await (await lg('/state')).json();
+  assert.deepEqual([s.batches.find(x => x.id === b.id).qty, s.batches.find(x => x.id === b.id).exp], [1, vday(3)]);
+  // nur das Datum ändern lässt die Menge in Ruhe
+  s = await (await lg('/fix', { batch: b.id, exp: vday(30) })).json();
+  assert.equal(s.batches.find(x => x.id === b.id).qty, 1);
+});
+
+test('lager: partial receipt keeps the rest, settings all-or-nothing, no silent unit switch', async () => {
+  await api('/need', { method: 'POST', body: { item: 'strauchtomaten', qty: 12, unit: 'kg' } });
+  let ek = await (await api('/state')).json();
+  const req = ek.requests.find(x => x.st === 'open' && x.item === 'strauchtomaten').id;
+  await api('/done', { method: 'POST', body: { id: req } });
+  let s = await (await lg('/put', { item: 'strauchtomaten', qty: 4, unit: 'kg', place: 'ks-kueche', req, op: 'a1' })).json();
+  assert.equal(s.toStore.find(x => x.id === req).qty, 8, '8 still to store');
+  s = await (await lg('/put', { item: 'strauchtomaten', qty: 8, unit: 'kg', place: 'regal', req, op: 'a2' })).json();
+  assert.ok(!s.toStore.some(x => x.id === req), 'done after the rest');
+  // Einstellungen: ungültige Einheit bei Bestand → nichts gespeichert, auch min nicht
+  const before = (await (await lg('/state')).json()).cfg?.strauchtomaten?.min || 0;
+  assert.equal((await lg('/cfg', { item: 'strauchtomaten', min: 12, unit: 'stk' })).status, 409);
+  s = await (await lg('/state')).json();
+  assert.equal(s.cfg?.strauchtomaten?.min || 0, before);
+  // Einlagern in anderer Einheit, solange kg-Bestand da ist → abgelehnt statt alten Bestand zu verstecken
+  assert.equal((await lg('/put', { item: 'strauchtomaten', qty: 3, unit: 'stk', place: 'regal' })).status, 409);
 });
 
 test('login: PIN once → HttpOnly cookie instead of storing the PIN', async () => {
