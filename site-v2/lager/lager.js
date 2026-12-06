@@ -559,12 +559,13 @@
       takeName();
       saving = true;
       try {
-        const r = await post('/put', { item: id, qty, unit, place, exp, req: o.req || undefined, op: o.op || formOp });
+        const r = await post('/put', { item: id, qty, unit, place, exp, req: o.req || undefined, op: o.op || formOp,
+          dlv: o.dlv || undefined, line: o.line ?? undefined });
         closeSheet();
         if (r?.already) toast(t('storedIn', { n: nameOf(it), p: placeName(placeById(place)) }));
         else toast(t('storedIn', { n: nameOf(it), p: placeName(placeById(place)) }), t('undoBtn'), () => undoPut(r.mv));
         if (o.after) await o.after(qty);
-        if (label) printLabel(id, { exp, place, copies: unit === 'stk' ? qty : 1 });
+        if (label) printLabel(id, { exp, place, copies: unit === 'stk' ? qty : 1, batch: r?.batch });
       } catch (e) { err.textContent = errText(e); }
       finally { saving = false; }
     }
@@ -593,9 +594,11 @@
       return [h('div', { class: 'empty small' }, h('p', null, t('nothingHere'))),
         h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn primary', onclick: () => openItem(id, { mode: 'in' }) }, h('span', { html: ICON.in }), t('store')))];
     }
-    let only = o.place && all.some(b => b.place === o.place) ? o.place : null;
-    const unit = c.unit;
-    const pool = () => all.filter(b => b.unit === unit && (!only || b.place === only));
+    // vom Chargen-Etikett: nur diese eine Charge
+    const fixed = o.batch ? all.find(b => b.id === o.batch) : null;
+    let only = fixed ? fixed.place : o.place && all.some(b => b.place === o.place) ? o.place : null;
+    const unit = fixed ? fixed.unit : c.unit;
+    const pool = () => (fixed ? [fixed] : all.filter(b => b.unit === unit && (!only || b.place === only)));
     const st = stepper(o.qty || 1, () => unit, t('howMuch'), () => hint());
     const hintEl = h('p', { class: 'fefo' });
     const allBtn = h('button', { type: 'button', class: 'btn ghost full' });
@@ -632,7 +635,7 @@
       takeName();
       saving = true;
       try {
-        const r = await post('/take', { item: id, qty, unit, place: only || undefined });
+        const r = await post('/take', fixed ? { batch: fixed.id, qty } : { item: id, qty, unit, place: only || undefined });
         closeSheet();
         toast(t('taken', { q: `${num(r.taken)} ${unitOf(unit)}`, n: nameOf(it) }));
       } catch (e) { err.textContent = errText(e); }
@@ -1071,6 +1074,7 @@
   function printLabel(id, o = {}) {
     const it = itemById(id); if (!it) return;
     const q = new URLSearchParams({ i: id, n: nameOf(it), c: String(Math.max(1, Math.min(100, Math.round(o.copies || 1)))), auto: '1' });
+    if (o.batch) q.set('b', o.batch);   // Etikett für genau diese Charge
     if (o.exp) q.set('e', o.exp);
     if (o.place) q.set('p', placeName(placeById(o.place)));
     location.href = 'etikett.html?' + q;
@@ -1109,7 +1113,8 @@
   }
   function parseCode(raw) {
     const s = String(raw || '').trim();
-    if (/^TB:[a-z0-9-]{1,40}$/i.test(s)) return { code: s, exp: null };
+    const tb = s.match(/^TB:([a-z0-9-]{1,40})(?:~([a-z0-9-]{1,40}))?$/i);
+    if (tb) return { code: 'TB:' + tb[1], exp: null, batch: tb[2] || null };
     const g = gs1(s); if (g) return g;
     const d = s.replace(/\s/g, '');
     if (gtinOk(d)) return { code: gtin13(d), exp: null };
@@ -1147,11 +1152,13 @@
       try { navigator.vibrate?.(60); } catch { /* egal */ }
       handleCode(g, o);
     }
+    // true = angenommen (Scanner hört auf); false = kein Artikel-Code, weiter suchen
     function seen(raw) {
-      if (stopped) return;
+      if (stopped) return true;
       const g = parseCode(raw);
-      if (!g) { if (raw !== last) { last = raw; status.textContent = t('scanBad'); } return; }
+      if (!g) { if (raw !== last) { last = raw; status.textContent = t('scanBad'); } return false; }
       found(g);
+      return true;
     }
     openSheet(
       h('h2', { class: 's-title', id: 'sheet-h' }, o.title || t('scanTitle')),
@@ -1175,7 +1182,7 @@
           const det = new window.BarcodeDetector({ formats: fmts });
           const tick = async () => {
             if (stopped) return;
-            try { if (video.readyState >= 2) { const r = await det.detect(video); if (r[0]) return seen(r[0].rawValue); } } catch { /* nächstes Bild */ }
+            try { if (video.readyState >= 2) { const r = await det.detect(video); if (r.some(x => seen(x.rawValue))) return; } } catch { /* nächstes Bild */ }
             timer = setTimeout(tick, 120);
           };
           tick();
@@ -1198,7 +1205,7 @@
               cx.drawImage(video, (w - sw) / 2, (hh - sh) / 2, sw, sh, 0, 0, cv.width, cv.height);
               try {
                 const r = mf.decodeWithState(new Z.BinaryBitmap(new Z.HybridBinarizer(new Z.HTMLCanvasElementLuminanceSource(cv))));
-                if (r) return seen(r.getText());
+                if (r && seen(r.getText())) return;
               } catch { /* nichts gefunden */ }
             }
             timer = setTimeout(tick, 150);
@@ -1216,17 +1223,20 @@
   function handleCode(g, o) {
     const own = g.code.startsWith('TB:') ? { item: g.code.slice(3), per: 1 } : null;
     const hit = own || S.codes?.[g.code];
+    // Chargen-Etikett: genau aus dieser Charge entnehmen (wenn es sie noch gibt)
+    if (own && g.batch && !o.dlv && S.batches.some(b => b.id === g.batch)) return openItem(own.item, { mode: 'out', batch: g.batch });
     if (hit && itemById(hit.item)) return gotItem(hit.item, hit.per || 1, g, o);
     openLink(g, o);
   }
   const dlvById = id => (S.dlv || []).find(d => d.id === id);
-  function gotItem(id, per, g, o) {
+  function gotItem(id, per, g, o, line) {
     const it = itemById(id);
     const d = o.dlv && dlvById(o.dlv);
     if (!d) return openItem(id, { mode: batchesOf(id).length ? 'out' : 'in', qty: per, exp: g.exp || undefined });
-    const ln = d.lines.find(l => l.item === id && !l.done) || d.lines.find(l => l.item === id);
-    const store = line => openItem(id, { mode: 'in', qty: per, exp: g.exp || undefined,
-      after: async () => { if (line && !line.done) { try { await post('/dlvdone', { dlv: d.id, line: line.i }); } catch { /* egal */ } } openDelivery(d.id); } });
+    // die Zeile, die jemand ausgewählt hat; sonst die erste offene Zeile dieses Artikels
+    const ln = (line && d.lines.find(l => l.i === line.i)) || d.lines.find(l => l.item === id && !l.done) || d.lines.find(l => l.item === id);
+    const store = l => openItem(id, { mode: 'in', qty: per, exp: g.exp || undefined, dlv: l ? d.id : undefined, line: l ? l.i : undefined,
+      after: async () => openDelivery(d.id) });
     if (ln) return store(ln);
     openSheet(h('div', { class: 's-head' }, pic(it), h('div', null, h('h2', { id: 'sheet-h' }, t('notOnNote')), h('p', null, t('notOnNoteLead', { n: nameOf(it) })))),
       h('div', { class: 'actions' },
@@ -1241,14 +1251,14 @@
     const err = h('p', { class: 'err', role: 'alert' });
     const per = stepper(1, () => 'stk', t('perScan'));
     const d = o.dlv && dlvById(o.dlv);
-    const done = async id => {
-      try { await linkCode(g, id, per.get() || 1); gotItem(id, per.get() || 1, g, o); }
+    const done = async (id, line) => {
+      try { await linkCode(g, id, per.get() || 1); gotItem(id, per.get() || 1, g, o, line); }
       catch (e) { openLink(g, o); }
     };
     const pick = line => openPicker({ mode: 'pick', title: t('pickTitle'), lead: line ? line.name : t('pickLead'),
       onPick: async id => {
         try { if (line) await post('/dlvmap', { dlv: d.id, line: line.i, item: id }); } catch { /* egal */ }
-        done(id);
+        done(id, line);
       } });
     const lines = d ? d.lines.filter(l => !l.done) : [];
     openSheet(
@@ -1257,7 +1267,7 @@
       lines.length ? [h('label', { class: 'lbl' }, t('whichLine')),
         h('div', { class: 'rows' }, lines.map(l => {
           const it = l.item && itemById(l.item);
-          return h('button', { type: 'button', class: 'row dl-pick', onclick: () => (it ? done(it.id) : pick(l)) },
+          return h('button', { type: 'button', class: 'row dl-pick', onclick: () => (it ? done(it.id, l) : pick(l)) },
             it ? pic(it) : h('span', { class: 'pic q', 'aria-hidden': 'true' }, '?'),
             h('span', { class: 'row-txt' }, h('span', { class: 'row-nm' }, l.name), h('span', { class: 'row-meta' }, it ? nameOf(it) : t('dlvUnknown'))));
         }))] : null,
@@ -1282,8 +1292,9 @@
     const go = h('button', { type: 'button', class: 'btn primary' }, h('span', { html: ICON.note }), t('noteRun'));
     go.addEventListener('click', async () => {
       err.textContent = '';
-      const files = [...fileIn.files].slice(0, 4);
+      const files = [...fileIn.files];
       if (!files.length) { err.textContent = t('noteNoPhoto'); return; }
+      if (files.length > 4) { err.textContent = t('noteTooMany'); return; }
       go.disabled = true; out.textContent = t('noteReading');
       try {
         const images = [];
@@ -1295,12 +1306,15 @@
         if (!r.ok) throw new Error(r.status === 503 ? t('noteOff') : r.status === 429 ? t('noteWait') : t('noteFail'));
         S = data; render();
         openDelivery(data.dlvId);
+        if ((data.dlvIds || []).length > 1) toast(t('noteMany', { n: data.dlvIds.length }));
       } catch (e) {
         out.textContent = ''; err.textContent = e.message && !/^http|fetch/i.test(e.message) ? e.message : t('noteFail');
       } finally { go.disabled = false; }
     });
+    const closed = (S.dlv || []).filter(d => !d.open);
     openSheet(h('h2', { class: 's-title', id: 'sheet-h' }, t('noteTitle')), h('p', { class: 's-lead' }, t('noteLead')),
-      h('label', { class: 'lbl' }, t('notePhotos')), fileIn, err, out, h('div', { class: 'actions' }, go));
+      h('label', { class: 'lbl' }, t('notePhotos')), fileIn, err, out, h('div', { class: 'actions' }, go),
+      closed.length ? [h('label', { class: 'lbl' }, t('dlvRecent')), h('div', { class: 'rows' }, closed.slice(0, 10).map(dlvRow))] : null);
   }
 
   function dlvTitle(d) { return d.supplier || t('dlvTitle'); }
@@ -1321,10 +1335,13 @@
       try { await post('/dlvmap', { dlv: d.id, line: l.i, item }); } catch { /* Fehler zeigt Banner */ }
       openDelivery(d.id);
     } });
-    const storeLine = l => openItem(l.item, { mode: 'in', after: async () => { try { await post('/dlvdone', { dlv: d.id, line: l.i }); } catch { /* egal */ } openDelivery(d.id); } });
+    // gleiche Einheit wie auf dem Lieferschein → Restmenge vorschlagen, sonst 1 (Karton, Kiste …)
+    const NOTE_UNITS = { st: 'stk', stk: 'stk', stck: 'stk', 'stück': 'stk', pcs: 'stk', kg: 'kg', g: 'g', l: 'l', lt: 'l', ltr: 'l', ml: 'ml' };
+    const restOf = l => (l.qty && NOTE_UNITS[String(l.unit || '').toLowerCase()] === cfgOf(l.item).unit ? Math.max(0, round(l.qty - (l.got || 0))) || undefined : undefined);
+    const storeLine = l => openItem(l.item, { mode: 'in', qty: restOf(l), dlv: d.id, line: l.i, after: async () => openDelivery(d.id) });
     const rows = d.lines.map(l => {
       const it = l.item && itemById(l.item), guess = !it && l.guess && itemById(l.guess);
-      const meta = [l.qty != null ? `${num(l.qty)} ${l.unit}` : l.unit, l.pack, l.art ? `${t('art')} ${l.art}` : null].filter(Boolean).join(' · ');
+      const meta = [l.qty != null ? `${num(l.qty)} ${l.unit}` : l.unit, l.got ? t('dlvGot', { n: num(l.got) }) : null, l.pack, l.art ? `${t('art')} ${l.art}` : null].filter(Boolean).join(' · ');
       let acts;
       if (l.done) acts = [h('span', { class: 'tag ok' }, h('span', { html: ICON.check }), t('dlvDone')),
         h('button', { type: 'button', class: 'mini', onclick: async () => { await post('/dlvdone', { dlv: d.id, line: l.i, done: false }); openDelivery(d.id); } }, t('dlvUndo'))];
@@ -1350,11 +1367,15 @@
     openSheet(
       h('h2', { class: 's-title', id: 'sheet-h' }, dlvTitle(d)),
       h('p', { class: 's-lead' }, [d.date ? fmtLong(d.date) : null, d.number, t('dlvProgress', { d: num(k), n: num(n) })].filter(Boolean).join(' · ')),
+      d.cut ? h('p', { class: 'err' }, t('dlvCut', { n: d.cut, k: n })) : null,
       h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn primary', onclick: () => openScanner({ dlv: d.id, title: t('dlvScan'), lead: t('dlvScanLead') }) },
         h('span', { html: ICON.scan }), t('dlvScan'))),
       h('div', { class: 'rows dl-rows' }, rows),
       h('div', { class: 'actions' },
-        d.open ? h('button', { type: 'button', class: 'btn ghost full', onclick: async () => { await post('/dlvclose', { dlv: d.id }); closeSheet(); toast(t('dlvClosed')); } }, t('dlvClose'))
+        d.open ? h('button', { type: 'button', class: 'btn ghost full', onclick: async () => {
+          await post('/dlvclose', { dlv: d.id }); closeSheet();
+          toast(t('dlvClosed'), t('undoBtn'), async () => { await post('/dlvclose', { dlv: d.id, open: true }); openDelivery(d.id); });
+        } }, t('dlvClose'))
           : h('button', { type: 'button', class: 'btn ghost full', onclick: async () => { await post('/dlvclose', { dlv: d.id, open: true }); openDelivery(d.id); } }, t('dlvReopen')),
         del));
   }

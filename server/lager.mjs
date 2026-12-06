@@ -48,7 +48,9 @@ const EXP_HOUR = 7;                 // tägliche Ablauf-Meldung, Wiener Zeit
 const KEEP_LOG_DAYS = 400;
 const MAX_LOG = 20000, MAX_BATCHES = 3000, MAX_PLACES = 60, MAX_SUBS = 200;
 const TO_STORE_DAYS = 4;            // Gekauftes so lange unter „Einlagern“ anbieten
-const MAX_CODES = 5000, MAX_DLV = 60;
+const MAX_CODES = 5000, MAX_DLV = 60, MAX_DLV_LINES = 150;
+// Einheiten vom Lieferschein, die direkt einer Lager-Einheit entsprechen (Karton/Kiste nicht)
+const NOTE_UNITS = { st: 'stk', stk: 'stk', stck: 'stk', stück: 'stk', pcs: 'stk', kg: 'kg', g: 'g', l: 'l', lt: 'l', ltr: 'l', ml: 'ml' };
 const DEFAULT_WARN = 7;             // Tage vor Ablauf warnen (eine Woche)
 
 const clean = (x, max) => String(x ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
@@ -269,6 +271,16 @@ export function createLager(deps) {
         x = { id: newId('b'), item, place, qty, unit, exp, at: now, upd: now, by };
         L.batches.push(x);
       }
+      // Lieferschein-Zeile im selben Schritt abhaken (nicht als zweite Anfrage, die verloren gehen kann)
+      if (b.dlv !== undefined && b.line !== undefined) {
+        const d = L.dlv.find(z => z.id === b.dlv), ln = d && d.lines.find(z => z.i === Number(b.line));
+        if (ln) {
+          ln.got = round((ln.got || 0) + qty); ln.by = by;
+          // gleiche Einheit wie auf dem Lieferschein: erst erledigt, wenn die Menge voll ist
+          const same = ln.qty && NOTE_UNITS[String(ln.unit || '').toLowerCase()] === unit;
+          ln.done = same ? ln.got >= ln.qty : true;
+        }
+      }
       if (req) {
         L.recv[req] = round((L.recv[req] || 0) + qty);
         // andere Einheit als beim Kauf (Karton gekauft, Stück eingelagert): nicht vergleichbar → erledigt
@@ -276,7 +288,7 @@ export function createLager(deps) {
       }
       // jede Einlagerung bekommt eine Kennung, damit „Rückgängig“ genau sie und nur einmal zurücknimmt
       const mv = op || newId('m');
-      L.ops.push({ id: mv, at: now, batch: x.id, qty, req: req || undefined });
+      L.ops.push({ id: mv, at: now, batch: x.id, qty, req: req || undefined, dlv: b.dlv !== undefined ? String(b.dlv) : undefined, line: b.line !== undefined ? Number(b.line) : undefined });
       if (L.ops.length > 5000) L.ops = L.ops.slice(-4000);
       log(item, place, qty, unit, 'in', by);
       checkLow(item);
@@ -295,6 +307,10 @@ export function createLager(deps) {
         log(x.item, x.place, -qty, x.unit, 'undo', b.by);
       }
       o.undone = true;
+      if (o.dlv) {
+        const d = L.dlv.find(z => z.id === o.dlv), ln = d && d.lines.find(z => z.i === o.line);
+        if (ln) { ln.got = round(Math.max(0, (ln.got || 0) - qty)); if (ln.got < (ln.qty || 1)) ln.done = false; }
+      }
       if (o.req) {
         L.recv[o.req] = round(Math.max(0, (L.recv[o.req] || 0) - qty));
         // nur wieder „einzulagern“, wenn wirklich alles zurückgenommen wurde
@@ -461,7 +477,8 @@ export function createLager(deps) {
       const item = itemIn(b);
       ln.item = item; ln.guess = null;
       if (ln.art && d.skey) L.sup[`${d.skey}:${ln.art}`] = item;
-      if (ln.ean && !L.codes[ln.ean] && Object.keys(L.codes).length < MAX_CODES) L.codes[ln.ean] = { item, per: 1, at: Date.now(), by: clean(b.by, 40) };
+      // die Zuordnung, die jemand bestätigt hat, gilt – auch für den Barcode der Zeile
+      if (ln.ean && (L.codes[ln.ean] || Object.keys(L.codes).length < MAX_CODES)) L.codes[ln.ean] = { item, per: L.codes[ln.ean]?.item === item ? L.codes[ln.ean].per : 1, at: Date.now(), by: clean(b.by, 40) };
     },
     dlvdone(b) { const d = dlvIn(b), ln = lineIn(d, b); ln.done = b.done !== false; ln.by = clean(b.by, 40); },
     dlvclose(b) { const d = dlvIn(b); d.open = b.open === true; },
@@ -473,16 +490,21 @@ export function createLager(deps) {
     const supplier = clean(r.supplier, 60);
     const skey = supKey(supplier);
     const known = id => (id && deps.itemExists(id) ? id : null);
-    const lines = (Array.isArray(r.lines) ? r.lines : []).slice(0, 80).map((x, i) => {
+    const raw = Array.isArray(r.lines) ? r.lines : [];
+    const lines = raw.slice(0, MAX_DLV_LINES).map((x, i) => {
       const art = clean(x.art, 30).replace(/\s+/g, ''), ean = /^\d{8,14}$/.test(String(x.ean || '').trim()) ? String(x.ean).trim() : '';
       const item = known(L.codes[ean]?.item) || known(skey && art ? L.sup[`${skey}:${art}`] : null);
       return { i, art, ean, name: clean(x.name, 80), qty: qtyOf(x.qty) || null, unit: clean(x.unit, 12), pack: clean(x.pack, 40),
         item, guess: item ? null : known(clean(x.guess, 40)), done: false };
     }).filter(x => x.name);
     const d = { id: newId('d'), at: Date.now(), by: clean(by, 40), supplier, skey, number: clean(r.number, 30),
-      date: validDay(String(r.date || '')) ? r.date : null, lines, open: true };
+      date: validDay(String(r.date || '')) ? r.date : null, lines, open: true,
+      cut: raw.length > MAX_DLV_LINES ? raw.length : undefined };   // mehr Zeilen als gespeichert → in der App anzeigen
     L.dlv.unshift(d);
-    L.dlv = L.dlv.slice(0, MAX_DLV);
+    // Grenze nur für abgeschlossene Lieferungen; offene bleiben immer
+    const open = L.dlv.filter(z => z.open), closed = L.dlv.filter(z => !z.open).slice(0, Math.max(0, MAX_DLV - open.length));
+    const keep = new Set([...open, ...closed]);
+    L.dlv = L.dlv.filter(z => keep.has(z));
     return d;
   }
 

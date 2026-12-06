@@ -9,13 +9,14 @@ export const aiReady = () => Boolean(process.env.ANTHROPIC_API_KEY);
 const PROMPT = items => `Das ist ein Lieferschein oder eine Rechnung für eine Bäckerei (Foto, evtl. mehrere Seiten oder mehrere Belege).
 Lies alle Warenzeilen. Ignoriere Leergut, Pfand, Liefergebühren, Rabatte, Zwischensummen und Summen.
 Antworte NUR mit JSON, ohne Text davor oder danach, in genau dieser Form:
-{"supplier":"Lieferant","number":"Beleg-/Lieferscheinnummer","date":"YYYY-MM-DD","lines":[
+{"docs":[{"supplier":"Lieferant","number":"Beleg-/Lieferscheinnummer","date":"YYYY-MM-DD","lines":[
  {"art":"Artikelnummer des Lieferanten","ean":"EAN/Barcode der Zeile, nur wenn auf dem Beleg gedruckt","name":"Bezeichnung wie gedruckt",
-  "qty":Zahl,"unit":"Einheit wie gedruckt (KT, ST, KG, PK, FL, KI …)","pack":"Inhalt / Packungsgröße als kurzer Text","guess":"id"}]}
+  "qty":Zahl,"unit":"Einheit wie gedruckt (KT, ST, KG, PK, FL, KI …)","pack":"Inhalt / Packungsgröße als kurzer Text","guess":"id"}]}]}
 Regeln:
 - qty = gelieferte Menge (Liefermenge bzw. Colli/Menge), als Zahl mit Punkt.
 - Felder, die du nicht sicher lesen kannst, leer lassen. Nichts erfinden.
-- Bei mehreren Belegen auf dem Foto: alle Zeilen in eine Liste, supplier/number/date vom obersten Beleg.
+- Jeder Beleg (anderer Lieferant oder andere Beleg-/Lieferscheinnummer) ist ein eigener Eintrag in "docs".
+  Mehrere Seiten desselben Belegs gehören in denselben Eintrag. Niemals Zeilen verschiedener Belege mischen.
 - guess: die id aus der folgenden Artikelliste, NUR wenn es ziemlich sicher genau dieses Produkt ist; sonst "".
 Artikelliste (id|Name):
 ${items.map(i => `${i.id}|${i.name}`).join('\n')}`;
@@ -49,6 +50,8 @@ export function parseJson(text) {
   const a = s.indexOf('{'), b = s.lastIndexOf('}');
   if (a < 0 || b < a) throw new Error('ai no json');
   const out = JSON.parse(s.slice(a, b + 1));
-  if (!out || typeof out !== 'object' || !Array.isArray(out.lines)) throw new Error('ai bad json');
-  return out;
+  // neue Form: { docs: [...] }; ältere Form: ein Beleg direkt
+  const docs = Array.isArray(out?.docs) ? out.docs : out && Array.isArray(out.lines) ? [out] : null;
+  if (!docs || !docs.length || docs.some(d => !d || typeof d !== 'object' || !Array.isArray(d.lines))) throw new Error('ai bad json');
+  return docs.slice(0, 6);
 }

@@ -31,7 +31,7 @@ const api = (p, { method = 'GET', body, pin = PIN, raw, type } = {}) => fetch(BA
 });
 
 // falsche KI: gibt einen gelesenen Lieferschein zurück und merkt sich die Anfrage
-const aiCalls = [];
+const aiCalls = [], aiNext = [];
 const aiSrv = http.createServer((req, res) => {
   let b = '';
   req.on('data', c => { b += c; });
@@ -43,7 +43,7 @@ const aiSrv = http.createServer((req, res) => {
       { art: '', ean: '', name: '', qty: 1 },
     ] };
     res.setHeader('Content-Type', 'application/json');
-    res.end(JSON.stringify({ content: [{ type: 'text', text: 'Hier:\n```json\n' + JSON.stringify(out) + '\n```' }] }));
+    res.end(JSON.stringify({ content: [{ type: 'text', text: 'Hier:\n```json\n' + JSON.stringify(aiNext.shift() || out) + '\n```' }] }));
   });
 });
 
@@ -543,6 +543,44 @@ test('login: PIN once → HttpOnly cookie instead of storing the PIN', async () 
   assert.equal((await fetch(BASE + '/api/einkauf/state', { headers: { cookie } })).status, 200);
   // verändertes Cookie gilt nicht
   assert.equal((await fetch(BASE + '/api/lager/state', { headers: { cookie: cookie.slice(0, -2) + 'xx' } })).status, 401);
+});
+
+test('lager: delivery line stored in one step, partial amounts, correction sticks, one delivery per document', async () => {
+  const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 9]).toString('base64');
+  const inv = body => fetch(BASE + '/api/lager/invoice', { method: 'POST', headers: { 'x-team-pin': PIN, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  await new Promise(r => setTimeout(r, 5100));
+  aiNext.push({ docs: [
+    { supplier: 'METRO', number: 'A1', date: '2026-12-01', lines: [
+      { art: '111', ean: '4337182041184', name: 'Mozzarella 2kg', qty: 12, unit: 'ST' },
+      { art: '222', ean: '', name: 'Mozzarella 2kg (zweite Zeile)', qty: 2, unit: 'ST' },
+      ...Array.from({ length: 160 }, (_, i) => ({ art: 'x' + i, name: 'Zeile ' + i, qty: 1, unit: 'ST' })) ] },
+    { supplier: 'KRÖSWANG', number: 'B2', date: '2026-12-02', lines: [{ art: '3342', name: 'Bolognese', qty: 4, unit: 'KG' }] },
+  ] });
+  let s = await (await inv({ images: [jpeg] })).json();
+  assert.equal(s.dlvIds.length, 2, 'two documents → two deliveries');
+  const d = s.dlv.find(x => x.id === s.dlvIds[0]);
+  assert.equal(d.supplier, 'METRO');
+  assert.equal(d.lines.length, 150);
+  assert.equal(d.cut, 162, 'too many lines is reported, not silent');
+  assert.equal(s.dlv.find(x => x.id === s.dlvIds[1]).supplier, 'KRÖSWANG');
+  // Korrektur: Zeile 0 war vorher (anderer Test) mit mozzarella verknüpft → jetzt auf tomaten
+  s = await (await lg('/dlvmap', { dlv: d.id, line: 0, item: 'tomaten' })).json();
+  assert.equal(s.codes['4337182041184'].item, 'tomaten', 'confirmed correction also wins for the barcode');
+  await lg('/cfg', { item: 'tomaten', unit: 'stk' }).catch(() => {});
+  // Teil-Einlagerung einer Zeile im selben Schritt
+  const unitT = s.cfg?.tomaten?.unit || 'kg';
+  s = await (await lg('/put', { item: 'tomaten', qty: 4, unit: unitT, place: 'regal', dlv: d.id, line: 0, op: 'dl-1' })).json();
+  let ln = s.dlv.find(x => x.id === d.id).lines[0];
+  assert.equal(ln.got, 4);
+  // gleiche Anfrage nochmal (Netz wiederholt) → nicht doppelt
+  s = await (await lg('/put', { item: 'tomaten', qty: 4, unit: unitT, place: 'regal', dlv: d.id, line: 0, op: 'dl-1' })).json();
+  assert.equal(s.dlv.find(x => x.id === d.id).lines[0].got, 4);
+  // zweite Zeile desselben Artikels: genau diese Zeile wird abgehakt
+  s = await (await lg('/put', { item: 'tomaten', qty: 1, unit: unitT, place: 'regal', dlv: d.id, line: 1, op: 'dl-2' })).json();
+  ln = s.dlv.find(x => x.id === d.id).lines;
+  assert.equal(ln[1].got, 1); assert.equal(ln[0].got, 4);
+  for (const id of s.dlvIds || [d.id]) await lg('/dlvdel', { dlv: id });
+  for (const x of s.dlv) await lg('/dlvdel', { dlv: x.id });
 });
 
 test('PIN brute force is slowed down', async () => {

@@ -23,6 +23,7 @@
   const lang = T[store.get('tb-ek-lang')] ? store.get('tb-ek-lang') : 'de';
   const L = T[lang];
   const id = String(q.get('i') || '').replace(/[^a-z0-9-]/gi, '').slice(0, 40);
+  const batch = String(q.get('b') || '').replace(/[^a-z0-9-]/gi, '').slice(0, 40);
   const name = String(q.get('n') || id).slice(0, 80);
   const exp = /^\d{4}-\d{2}-\d{2}$/.test(q.get('e') || '') ? q.get('e') : null;
   const place = String(q.get('p') || '').slice(0, 40);
@@ -69,7 +70,7 @@
     pageRule = ss.insertRule(size === 'a4' ? '@page { size: A4; margin: 0 }' : `@page { size: ${w}mm ${hgt}mm; margin: 0 }`, ss.cssRules.length);
     const one = () => {
       const lab = el('div', 'label');
-      lab.append(qrSvg('TB:' + id));
+      lab.append(qrSvg('TB:' + id + (batch ? '~' + batch : '')));
       const txt = el('div', 'txt');
       txt.append(el('div', 'nm', name));
       if (exp) txt.append(el('div', 'mhd', `${L.mhd} ${fmt(exp)}`));

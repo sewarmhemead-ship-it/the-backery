@@ -758,9 +758,9 @@ async function lagerApi(req, res, url) {
     const items = allItems().map(i => ({ id: i.id, name: i.name.de || Object.values(i.name)[0] }));
     let parsed;
     try { parsed = await readInvoice(imgs, items); } catch (e) { console.error('invoice', e.message); throw new Bad('ai failed', 502); }
-    const d = lager.addDelivery(parsed, body.by);
+    const ids = parsed.map(doc => lager.addDelivery(doc, body.by).id);
     lager.changed();
-    return json(res, 200, { ...full(), dlvId: d.id });
+    return json(res, 200, { ...full(), dlvId: ids[0], dlvIds: ids });
   }
   if (p === '/push/test' && req.method === 'POST') {
     const body = await jsonBody(req);
