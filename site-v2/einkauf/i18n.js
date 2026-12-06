@@ -926,3 +926,8 @@ window.EINKAUF_I18N = {
     yesterday: 'مبارح',
   },
 };
+
+Object.assign(window.EINKAUF_I18N.de, { loading: 'Lädt …', clearChanged: 'Inzwischen hat jemand anderes die Liste geleert – dein Leeren kann nicht mehr zurückgeholt werden.', mailWait: 'Die Mail ist gerade unterwegs. Bitte eine halbe Minute warten.', pinMissingBanner: 'Achtung: Kein Team-PIN gesetzt – jeder mit dem Link kann die Liste sehen und ändern.' });
+Object.assign(window.EINKAUF_I18N.en, { loading: 'Loading …', clearChanged: 'Someone else cleared the list in the meantime – your clear can no longer be undone.', mailWait: 'The mail is on its way. Please wait half a minute.', pinMissingBanner: 'Warning: no team PIN set – anyone with the link can see and change the list.' });
+Object.assign(window.EINKAUF_I18N.it, { loading: 'Caricamento …', clearChanged: 'Nel frattempo qualcun altro ha svuotato la lista – non puoi più annullare il tuo.', mailWait: 'La mail è in viaggio. Aspetta mezzo minuto.', pinMissingBanner: 'Attenzione: nessun PIN del team – chiunque abbia il link può vedere e modificare la lista.' });
+Object.assign(window.EINKAUF_I18N.ar, { loading: 'عم يحمّل …', clearChanged: 'حدا تاني فضّى القائمة بهالوقت – ما عاد فيك ترجّع تفضيتك.', mailWait: 'الإيميل عم ينبعت. استنى نص دقيقة.', pinMissingBanner: 'انتبه: ما في PIN للفريق – أي حدا معه الرابط بيقدر يشوف ويعدّل القائمة.' });

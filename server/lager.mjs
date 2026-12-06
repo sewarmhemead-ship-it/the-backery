@@ -78,7 +78,7 @@ const daysBetween = (a, b) => Math.round((Date.parse(b + 'T00:00:00Z') - Date.pa
  */
 export function createLager(deps) {
   const FILE = path.join(deps.dataDir, 'lager.json');
-  const empty = () => ({ v: 1, places: DEFAULT_PLACES.map(p => ({ ...p })), cfg: {}, batches: [], log: [], stored: [], subs: [], lastDaily: '', low: {}, codes: {}, sup: {}, dlv: [], ops: [], removedSeedCodes: [], recv: {} });
+  const empty = () => ({ v: 1, places: DEFAULT_PLACES.map(p => ({ ...p })), cfg: {}, batches: [], log: [], stored: [], subs: [], lastDaily: '', low: {}, codes: {}, sup: {}, dlv: [], ops: [], removedSeedCodes: [], recv: {}, retry: [] });
 
   // Datenstand beim Start: ok | new | restored (aus Sicherung) | lost (kaputt, keine Sicherung)
   let loadState = 'ok';
@@ -164,6 +164,24 @@ export function createLager(deps) {
     const it = itemOf(id);
     return String(it ? it.name[lang] || it.name.de || Object.values(it.name)[0] : id).replace(/­/g, '');
   };
+  function queueRetry(endpoint, payload, urgency, tries = 1) {
+    if (L.retry.length >= 200) L.retry.shift();
+    L.retry.push({ endpoint, payload, urgency, tries, next: Date.now() + 15 * 60e3 * tries });
+    changed();
+  }
+  function runRetries() {
+    const now = Date.now(), due = L.retry.filter(r => r.next <= now);
+    if (!due.length) return;
+    L.retry = L.retry.filter(r => r.next > now);
+    for (const r of due) {
+      const sub = L.subs.find(x => x.endpoint === r.endpoint);
+      if (!sub) continue;
+      pushTo(sub, r.payload, r.urgency).then(st => { if ((st === 0 || st === 429 || st >= 500) && r.tries < 4) queueRetry(r.endpoint, r.payload, r.urgency, r.tries + 1); });
+    }
+    changed();
+  }
+  setInterval(runRetries, 60e3).unref();
+  const clearSubs = () => { L.subs = []; L.retry = []; changed(); };
   async function pushTo(sub, payload, urgency) {
     try {
       const status = await deps.send(sub, payload, urgency);
@@ -217,7 +235,10 @@ export function createLager(deps) {
       const T = LAGER_PUSH[s.lang] || LAGER_PUSH.de;
       const when = d => (d < 0 ? T.expired : d === 0 ? T.today : d === 1 ? T.tomorrow : T.inDays.replace('{n}', d));
       const names = list.slice(0, 10).map(({ b, d }) => `${nameIn(b.item, s.lang)} (${when(d)})`).join(', ') + (list.length > 10 ? ' …' : '');
-      pushTo(s, { title: T.title, body: T.exp.replace('{names}', names), url: '/lager/#heute', tag: 'lager-exp' }, list.some(x => x.d <= 0) ? 'high' : 'normal');
+      const payload = { title: T.title, body: T.exp.replace('{names}', names), url: '/lager/#heute', tag: 'lager-exp' };
+      const urg = list.some(x => x.d <= 0) ? 'high' : 'normal';
+      // vorübergehender Fehler beim Push-Dienst: später nochmal (bis 4 Versuche), statt die Meldung zu verlieren
+      pushTo(s, payload, urg).then(st => { if (st === 0 || st === 429 || st >= 500) queueRetry(s.endpoint, payload, urg); });
     }
   }
   setInterval(dailyCheck, 60e3).unref();
@@ -513,7 +534,8 @@ export function createLager(deps) {
     const today = vienna().day;
     const since = Date.now() - TO_STORE_DAYS * 864e5;
     const stored = new Set(L.stored);
-    const monthStart = Date.parse(today.slice(0, 8) + '01T00:00:00Z');
+    // Monatsanfang in Wiener Zeit (nicht UTC): 1. des Monats, 00:00 in Wien
+    const monthStart = (() => { const t = Date.parse(today.slice(0, 8) + '01T00:00:00Z'); const off = new Date(t).toLocaleString('en-US', { timeZone: 'Europe/Vienna', hour: 'numeric', hourCycle: 'h23' }); return t - Number(off) * 36e5; })();
     return {
       v: `${L.v}.${einkaufV}`, today, zones: ZONES, kinds: KINDS, places: L.places,
       cfg: Object.fromEntries(Object.keys(L.cfg).filter(deps.itemExists).map(id => [id, cfgOf(id)])),
@@ -562,5 +584,5 @@ export function createLager(deps) {
     return true;
   }
 
-  return { actions, state, totals, changed, resetStock, snapshot, restore, isEmpty, get loadState() { return loadState; }, addDelivery, seedCode, testPush, get version() { return L.v; } };
+  return { actions, state, totals, changed, clearSubs, resetStock, snapshot, restore, isEmpty, get loadState() { return loadState; }, addDelivery, seedCode, testPush, get version() { return L.v; } };
 }

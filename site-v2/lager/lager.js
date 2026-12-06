@@ -179,7 +179,7 @@
     let data = null;
     try { data = await r.json(); } catch { /* leer */ }
     if (!r.ok) { const e = new Error(data?.error || 'http ' + r.status); e.status = r.status; throw e; }
-    if (data?.items && data.places) { S = data; render(); }
+    if (data?.items && data.places) { S = data; render(); $('#nopin').hidden = !S.pinMissing; }
     return data;
   }
   const post = (url, body) => call('POST', url, { by: me, dev, ...body });

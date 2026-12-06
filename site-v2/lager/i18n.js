@@ -362,3 +362,8 @@ Object.assign(window.LAGER_I18N.de, { noteTooMany: 'Höchstens 4 Fotos auf einma
 Object.assign(window.LAGER_I18N.en, { noteTooMany: 'At most 4 photos at once. Split longer delivery notes into two steps.', noteMany: '{n} delivery notes found – each is its own delivery.', dlvRecent: 'Recently closed', dlvGot: '{n} stored', dlvCut: 'The note had {n} lines, {k} were saved. Please photograph the rest as a second note.' });
 Object.assign(window.LAGER_I18N.it, { noteTooMany: 'Massimo 4 foto alla volta. Bolle più lunghe in due passaggi.', noteMany: '{n} bolle riconosciute – ognuna è una consegna.', dlvRecent: 'Chiuse di recente', dlvGot: '{n} riposti', dlvCut: 'La bolla aveva {n} righe, ne sono state salvate {k}. Fotografa il resto come seconda bolla.' });
 Object.assign(window.LAGER_I18N.ar, { noteTooMany: 'أكتر شي 4 صور بالمرة. الفاتورة الطويلة قسّمها على مرتين.', noteMany: 'انقرأت {n} فواتير – كل وحدة توصيلة لحالها.', dlvRecent: 'آخر توصيلات مسكّرة', dlvGot: '{n} انخزّن', dlvCut: 'الفاتورة فيها {n} سطر، وانحفظ منهم {k}. صوّر الباقي كفاتورة تانية.' });
+
+Object.assign(window.LAGER_I18N.de, { pinMissingBanner: 'Achtung: Kein Team-PIN gesetzt – jeder mit dem Link kann das Lager sehen und ändern.' });
+Object.assign(window.LAGER_I18N.en, { pinMissingBanner: 'Warning: no team PIN set – anyone with the link can see and change the storeroom.' });
+Object.assign(window.LAGER_I18N.it, { pinMissingBanner: 'Attenzione: nessun PIN del team – chiunque abbia il link può vedere e modificare il magazzino.' });
+Object.assign(window.LAGER_I18N.ar, { pinMissingBanner: 'انتبه: ما في PIN للفريق – أي حدا معه الرابط بيقدر يشوف ويعدّل المستودع.' });

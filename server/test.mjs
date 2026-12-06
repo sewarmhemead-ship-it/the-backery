@@ -270,7 +270,7 @@ test('recipient: WhatsApp number, e-mail, send the list', async () => {
   assert.match(m.html, /dir="rtl"/);
   assert.match(m.html, /&lt;b&gt;3,5%&lt;\/b&gt;/, 'note is escaped');
   assert.match(m.text, /رز: 6 كيلو/);
-  assert.equal((await post('/send/email', {})).status, 429, 'not twice within seconds');
+  assert.equal((await post('/send/email', {})).status, 409, 'not twice within seconds');
 });
 
 test('plan for a day: tomorrow stays planned, today goes on the list', async () => {
@@ -581,6 +581,16 @@ test('lager: delivery line stored in one step, partial amounts, correction stick
   assert.equal(ln[1].got, 1); assert.equal(ln[0].got, 4);
   for (const id of s.dlvIds || [d.id]) await lg('/dlvdel', { dlv: id });
   for (const x of s.dlv) await lg('/dlvdel', { dlv: x.id });
+});
+
+test('opening the app without a PIN is not a failed attempt', async () => {
+  for (let i = 0; i < 12; i++) {
+    const r = await fetch(BASE + '/api/lager/state', { headers: { 'x-forwarded-for': '198.51.100.9' } });
+    assert.equal(r.status, 401);
+  }
+  // danach geht der richtige PIN von derselben Adresse sofort
+  const r = await fetch(BASE + '/api/lager/state', { headers: { 'x-team-pin': PIN, 'x-forwarded-for': '198.51.100.9' } });
+  assert.equal(r.status, 200);
 });
 
 test('PIN brute force is slowed down', async () => {

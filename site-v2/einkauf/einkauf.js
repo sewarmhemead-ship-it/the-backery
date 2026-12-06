@@ -151,7 +151,7 @@
     if (r.status === 429) { showPin(false, t('pinWait')); throw new Error('wait'); }
     if (!r.ok) throw new Error('http ' + r.status);
     const data = await r.json();
-    if (data.items) { S = data; render(); }
+    if (data.items) { S = data; render(); $('#nopin').hidden = !S.pinMissing; }
     return data;
   }
   const post = (url, body) => call('POST', url, body);
@@ -415,7 +415,7 @@
     try {
       const d = await post('/clear', { by: me });
       if (d.cleared) toast(t('clearedToast', { n: num(d.cleared) }), t('undo'),
-        () => post('/unclear', {}).catch(() => toast(t('error'))));
+        () => post('/unclear', { clearId: d.clearId }).catch(e => toast(e.message === 'http 409' ? t('clearChanged') : t('error'))));
     } catch (e) { if (e.message !== 'pin') toast(t('error')); }
   }
 
@@ -470,7 +470,7 @@
       if (!b.email) { openBoss(); return; }
       if (S.mail) {
         try { await post('/send/email', {}); closeSheet(); toast(t('mailSent', { to: b.email })); }
-        catch (e) { if (e.message !== 'pin') err.textContent = t('mailFail'); }
+        catch (e) { if (e.message !== 'pin') err.textContent = e.message === 'http 409' ? t('mailWait') : t('mailFail'); }
         return;
       }
       location.href = 'mailto:' + b.email + '?subject=' + encodeURIComponent('THE BAKERY · ' + t('shareTitle'))
@@ -572,7 +572,9 @@
   function openItem(id, o = {}) {
     const it = itemById(id); if (!it) return;
     const tk = todayKey(), tomorrow = addD(tk, 1);
-    const date = o.date && o.date > tk ? o.date : null;   // null = jetzt
+    // null = jetzt. Heute nur, wenn für heute schon etwas eingeplant ist (vor der Aktivierungsstunde):
+    // dann wird der Plan bearbeitet, nicht zusätzlich ein Sofort-Eintrag angelegt
+    const date = o.date && (o.date > tk || (o.date === tk && planFor(id, tk))) ? o.date : null;
     const r = date ? null : openMap().get(id);
     const p = date ? planFor(id, date) : null;
     const base = date ? p : r;
@@ -636,7 +638,7 @@
         return;
       }
       try {
-        await post('/need', { item: id, qty: v, unit, note: note.value, by: me, urgent, dev });
+        await post('/need', { id: r?.id, item: id, qty: v, unit, note: note.value, by: me, urgent, dev });
         closeSheet();
         toast(t(urgent && !r?.urgent ? 'urgentToast' : r ? 'updatedToast' : 'addedToast', { name: nameOf(it) }));
       } catch (e) { if (e.message !== 'pin') err.textContent = t('error'); }
@@ -799,7 +801,8 @@
         const res = await post('/item', { name, cat, unit: unitSel.value, lang });
         query = ''; $('#q').value = '';
         render();
-        openItem(res.id);
+        // beim Einplanen für einen Tag: neuer Artikel wird für diesen Tag eingeplant, nicht sofort bestellt
+        openItem(res.id, planDate ? { date: planDate } : {});
       } catch (e) { if (e.message !== 'pin') err.textContent = t('error'); }
     }
     openSheet(
@@ -1083,8 +1086,11 @@
     const now = new Date();
     $('#s-next').disabled = mo.y > now.getFullYear() || (mo.y === now.getFullYear() && mo.m >= now.getMonth());
     const my = ++statToken;
+    // Titel und Zahlen gehören zusammen: bis die neuen Zahlen da sind, keine alten unter neuem Titel
+    $('#stats').replaceChildren(h('p', { class: 'none hist-empty' }, t('loading')));
     let reqs, prev;
-    try { [reqs, prev] = await Promise.all([loadMonth(mo), loadMonth(prevMonth(mo))]); } catch { return; }
+    try { [reqs, prev] = await Promise.all([loadMonth(mo), loadMonth(prevMonth(mo))]); }
+    catch (e) { if (my === statToken && e.message !== 'pin') $('#stats').replaceChildren(h('p', { class: 'err' }, t('error'))); return; }
     if (my !== statToken) return;
     drawStats(reqs, prev, mo);
   }

@@ -72,6 +72,8 @@ function parseDb(file) {
       shops: Array.isArray(raw.shops) ? raw.shops : DEFAULT_SHOPS.map(s => ({ ...s })),
       seeds: Array.isArray(raw.seeds) ? raw.seeds : [],
       resets: Array.isArray(raw.resets) ? raw.resets : [],
+      pinFp: typeof raw.pinFp === 'string' ? raw.pinFp : undefined,
+      mailRetry: raw.mailRetry && typeof raw.mailRetry === 'object' ? raw.mailRetry : null,
     };
 }
 function loadDb() {
@@ -151,6 +153,7 @@ function state() {
     plans: db.plans.map(publicReq), today: vienna().day, planHour: PLAN_HOUR,
     stock: lager.totals(),
     forecast: forecast(db.requests, { skip: new Set(db.requests.filter(r => r.st === 'open').map(r => r.item)) }),
+    pinMissing: !TEAM_PIN,
   };
 }
 const publicReq = ({ dev, ...r }) => r;
@@ -173,7 +176,11 @@ const actions = {
     const unit = UNITS[b.unit] ? b.unit : null; if (!unit) throw new Bad('bad unit');
     const note = clean(b.note, 200), by = clean(b.by, 40), dev = clean(b.dev, 40), now = Date.now();
     const urgent = !!b.urgent;
-    const open = db.requests.find(r => r.st === 'open' && r.item === item);
+    // bearbeiten: genau die angetippte Zeile (es kann pro Artikel eine Zeile je Einheit geben);
+    // neu: offene Zeile desselben Artikels in derselben Einheit, sonst neue Zeile
+    const open = (b.id && db.requests.find(r => r.st === 'open' && r.id === b.id && r.item === item))
+      || db.requests.find(r => r.st === 'open' && r.item === item && r.unit === unit)
+      || (!b.id && db.requests.find(r => r.st === 'open' && r.item === item && !db.requests.some(x => x.st === 'open' && x.item === item && x.id !== r.id)));
     if (open) {
       const nowUrgent = urgent && !open.urgent;
       Object.assign(open, { qty, unit, note, by, upd: now, urgent, dev });
@@ -211,14 +218,16 @@ const actions = {
     const open = db.requests.filter(r => r.st === 'open');
     if (!open.length) return { cleared: 0 };
     db.requests = db.requests.filter(r => r.st !== 'open');
-    db.lastClear = { at: Date.now(), by: clean(b.by, 40), reqs: open };
-    return { cleared: open.length };
+    db.lastClear = { id: newId('c'), at: Date.now(), by: clean(b.by, 40), reqs: open };
+    return { cleared: open.length, clearId: db.lastClear.id };
   },
-  unclear() {
+  unclear(b) {
     const c = db.lastClear;
     if (!c?.reqs?.length || Date.now() - c.at > 24 * 36e5) throw new Bad('nothing to restore', 404);
+    // nur das eigene Leeren zurückholen – hat inzwischen jemand anderes geleert, nicht dessen Liste
+    if (b?.clearId && c.id && b.clearId !== c.id) throw new Bad('changed', 409);
     for (const r of c.reqs) {
-      if (!itemExists(r.item) || db.requests.some(x => x.st === 'open' && x.item === r.item)) continue;
+      if (!itemExists(r.item) || db.requests.some(x => x.st === 'open' && x.item === r.item && x.unit === r.unit)) continue;
       db.requests.push(r);
     }
     db.lastClear = null;
@@ -373,8 +382,11 @@ function dropPhoto(url) {
 const vapid = loadVapid(DATA_DIR);
 const pushSubject = () => process.env.VAPID_SUBJECT
   || (db.origin.startsWith('https://') ? db.origin : 'mailto:nachschub@the-bakery.at');
+// Links in Mails: feste Adresse aus der Konfiguration, nicht aus (fälschbaren) Anfrage-Headern
+const PUBLIC_URL = process.env.PUBLIC_URL || (process.env.RAILWAY_PUBLIC_DOMAIN ? 'https://' + process.env.RAILWAY_PUBLIC_DOMAIN : '');
 function rememberOrigin(req) {
-  const host = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim();
+  if (PUBLIC_URL) { db.origin = PUBLIC_URL.replace(/\/+$/, ''); return; }
+  const host = String(req.headers.host || '').trim();
   const proto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() || 'http';
   if (/^[a-z0-9.-]+(:\d+)?$/i.test(host)) db.origin = `${proto}://${host}`;
 }
@@ -410,6 +422,17 @@ const lager = createLager({
   send: (sub, payload, urgency) => sendPush(vapid, pushSubject(), sub, payload, { urgency }),
   onChange: () => changed(),
 });
+// Neuer TEAM_PIN: alte Handys verlieren nicht nur die Anmeldung, sondern bekommen auch keine
+// Benachrichtigungen mehr (sonst sähe ein Handy ohne Zugang weiter Artikel und Mengen)
+{
+  const fp = TEAM_PIN ? crypto.createHash('sha256').update('pin|' + TEAM_PIN).digest('hex').slice(0, 16) : '';
+  if (db.pinFp !== undefined && db.pinFp !== fp) {
+    db.subs = []; lager.clearSubs();
+    console.log('TEAM_PIN geändert: alle Benachrichtigungen abgemeldet');
+  }
+  if (db.pinFp !== fp) { db.pinFp = fp; changed(); }
+}
+
 
 // Startbestand aus server/seed einbuchen (einmal pro Dateiinhalt)
 try {
@@ -478,7 +501,7 @@ function flushNotify() {
 }
 
 // Liste per E-Mail an den gespeicherten Empfänger
-let lastMail = 0;
+let lastMail = 0, mailBusy = false;
 async function mailList() {
   const b = db.boss;
   if (!b?.email) throw new Bad('no recipient');
@@ -486,8 +509,13 @@ async function mailList() {
   const open = db.requests.filter(r => r.st === 'open').sort((x, y) => x.at - y.at);
   if (!open.length && !db.plans.some(p => p.date === addDays(vienna().day, 1))) throw new Bad('list empty');
   const tomorrow = addDays(vienna().day, 1);
-  await sendMail(b.email, buildList(open, allItems(), b.lang, db.origin, db.plans.filter(p => p.date === tomorrow), db.shops));
-  lastMail = Date.now();
+  // nur ein Versand gleichzeitig (zwei Tipps kurz nacheinander = eine Mail)
+  if (mailBusy) throw new Bad('mail too fast', 409);
+  mailBusy = true;
+  try {
+    await sendMail(b.email, buildList(open, allItems(), b.lang, db.origin, db.plans.filter(p => p.date === tomorrow), db.shops));
+    lastMail = Date.now();
+  } finally { mailBusy = false; }
 }
 
 // Tägliche Zusammenfassung um 20 Uhr Wiener Zeit
@@ -503,7 +531,14 @@ function dailyCheck() {
   db.lastDaily = day; changed();
   const open = db.requests.filter(r => r.st === 'open');
   const planned = db.plans.some(p => p.date === addDays(day, 1));
-  if ((open.length || planned) && db.boss?.auto && db.boss.email && mailReady()) mailList().catch(e => console.error('daily mail failed', e.message));
+  if ((open.length || planned) && db.boss?.auto && db.boss.email && mailReady()) {
+    mailList().catch(e => {
+      console.error('daily mail failed', e.message);
+      // später nochmal versuchen, höchstens 3-mal am Tag
+      db.mailRetry = db.mailRetry?.day === day ? db.mailRetry : { day, n: 0 };
+      if (++db.mailRetry.n < 3) { db.lastDaily = ''; changed(); }
+    });
+  }
   if (!open.length) return;
   for (const s of db.subs.filter(x => x.daily)) {
     const L = PUSH_TEXT[s.lang] || PUSH_TEXT.de;
@@ -600,6 +635,9 @@ const ipOf = req => String(req.headers['x-forwarded-for'] || '').split(',').map(
 function pinOk(req, given_ = null) {
   if (!TEAM_PIN) return true;
   if (given_ === null && sessionOk(req)) return true;
+  // gar kein PIN mitgeschickt (neues Handy, Cookie abgelaufen): einfach „bitte anmelden“,
+  // kein Fehlversuch – sonst sperren sich Handys im selben WLAN gegenseitig aus
+  if (given_ === null && !req.headers['x-team-pin']) return false;
   const ip = ipOf(req), now = Date.now();
   const f = fails.get(ip);
   if (f && now - f.t > 15 * 60e3) fails.delete(ip);
@@ -666,7 +704,9 @@ async function api(req, res, url) {
   if (p === '/history' && req.method === 'GET') {
     const from = Number(url.searchParams.get('from')), to = Number(url.searchParams.get('to'));
     if (!Number.isFinite(from) || !Number.isFinite(to) || to <= from || to - from > 63 * 864e5) throw new Bad('bad range');
-    return json(res, 200, { requests: db.requests.filter(r => r.st === 'done' && r.doneAt >= from && r.doneAt < to).map(publicReq) });
+    // auch früher Gekauftes, das für einen Tag in diesem Zeitraum eingeplant war (z. B. am 31.1. für den 7.2. gekauft)
+    const inRange = t => t >= from && t < to;
+    return json(res, 200, { requests: db.requests.filter(r => r.st === 'done' && (inRange(r.doneAt) || (r.plan && inRange(Date.parse(r.plan + 'T12:00:00Z'))))).map(publicReq) });
   }
 
   if (p === '/push/key' && req.method === 'GET') return json(res, 200, { key: vapid.publicKey });
@@ -678,11 +718,14 @@ async function api(req, res, url) {
     if (!s) throw new Bad('not subscribed', 404);
     const L = PUSH_TEXT[s.lang] || PUSH_TEXT.de;
     const status = await pushTo(s, { title: L.title, body: L.test, url: '/einkauf/', tag: 'einkauf-test' }, 'high');
+    // nur „gesendet“, wenn der Push-Dienst angenommen hat
+    if (!(status >= 200 && status < 300)) return json(res, 502, { error: 'push failed', status });
     return json(res, 200, { status });
   }
 
   if (p === '/send/email' && req.method === 'POST') {
-    if (Date.now() - lastMail < 30e3) throw new Bad('too fast', 429);
+    // 409 statt 429: 429 heißt in den Apps „PIN-Sperre“ und würde die PIN-Seite öffnen
+    if (Date.now() - lastMail < 30e3) throw new Bad('mail too fast', 409);
     rememberOrigin(req);
     try { await mailList(); } catch (e) {
       if (e instanceof Bad) throw e;
@@ -736,7 +779,7 @@ let lastInvoice = 0, invoicesToday = { day: '', n: 0 };
 async function lagerApi(req, res, url) {
   const p = url.pathname.slice('/api/lager'.length);
   if (!pinOk(req)) return json(res, 401, { error: 'pin' });
-  const full = () => ({ ...lager.state(db.v), items: allItems(), cats: CATEGORIES, units: UNITS, shopOpen: db.requests.filter(r => r.st === 'open').length, ai: aiReady() });
+  const full = () => ({ ...lager.state(db.v), items: allItems(), cats: CATEGORIES, units: UNITS, shopOpen: db.requests.filter(r => r.st === 'open').length, ai: aiReady(), pinMissing: !TEAM_PIN });
   if (p === '/state' && req.method === 'GET') {
     const v = `${lager.version}.${db.v}`;
     if (url.searchParams.get('v') === v) return json(res, 200, { v, same: true });
