@@ -25,8 +25,6 @@ const ALLERGENS = {
   "korean-fried-chicken-bowl": "",   // Korean Fried Chicken Bowl
   "caesar-bowl": "",                 // Caesar Bowl
   "oriental-bowl": "",               // Oriental Bowl
-  "the-tuna-bowl": "",               // The Tuna Bowl
-  "your-signature-bowl": "",         // Your Signature Bowl
   "linseneintopf": "",               // Orientaler Linseneintopf
   "yellow-chicken-curry": "",        // Yellow Grand Chicken Curry
   "butter-chicken": "",              // Indisches Butter Chicken

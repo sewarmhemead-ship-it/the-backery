@@ -346,7 +346,7 @@ html.is-loading { overflow: hidden; }
 :root { --board: 'Montserrat', 'Changa', system-ui, sans-serif; --hand: 'Caveat Brush', 'Changa', cursive; --hand-body: 'Patrick Hand', 'Open Sans', cursive; }
 
 /* Bowls: Kopf links, Teller rechts, darunter die Tafeln über die volle Breite */
-.bowls > .boards, .bowls > .bowls-more, .bowls > .boards-title, .bowls > .fine, .bowls > .alg-note { grid-column: 1 / -1; }
+.bowls > .bowls-copy, .bowls > .boards, .bowls > .boards-title, .bowls > .fine, .bowls > .alg-note { grid-column: 1 / -1; }
 .bowls { row-gap: 0; }
 .bowls .plate-wrap { position: relative; top: 0; width: min(440px, 100%); }
 .boards {
@@ -381,7 +381,6 @@ html.is-loading { overflow: hidden; }
 .board-sub { color: #F4DA8C; font-weight: 700; text-transform: uppercase; letter-spacing: .22em; font-size: clamp(12px, 1.1vw, 17px); margin-top: 10px; }
 .hot .board-img { width: 80%; }
 
-.bowls-more { max-width: 640px; margin-top: 50px; }
 .boards-title { margin-top: 120px; font-size: clamp(56px, 8vw, 120px); }
 .bowls > .fine { margin-top: 26px; }
 
@@ -407,7 +406,7 @@ html[lang="ar"] .board-sub { letter-spacing: 0; }
 
 /* ---------- FRÜHSTÜCK: "Unsere Frühstücksvariationen" ---------- */
 :root { --bf-cond: 'Barlow Condensed', 'Changa', sans-serif; --bf-serif: 'Lora', Georgia, serif; --bf-script: 'Playfair Display', Georgia, serif; }
-.breakfast { position: relative; padding: 130px var(--gutter) 140px; overflow: hidden; }
+.breakfast { position: relative; padding: 130px var(--gutter) 140px; overflow: hidden; background: #FBF9F5; color: #1E1A17; --accent: #1E1A17; }
 .bf-head { display: flex; align-items: center; gap: clamp(18px, 3vw, 44px); max-width: 1240px; margin: 0 auto; }
 .bf-title { display: flex; flex-direction: column; line-height: .9; }
 .bf-title .t1 { font-family: var(--hand-body); font-weight: 400; text-transform: uppercase; letter-spacing: .06em; font-size: clamp(30px, 3.6vw, 52px); line-height: 1; margin-bottom: .32em; }
@@ -437,7 +436,8 @@ html[lang="ar"] .board-sub { letter-spacing: 0; }
   background: linear-gradient(currentColor, currentColor) 0 0 / 4.5em 2px no-repeat; }
 .bf-arrow { width: clamp(70px, 7vw, 110px); height: auto; margin-top: 10px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .bf-item.i2 .bf-arrow, .bf-item.i4 .bf-arrow { transform: scaleX(-1); }
-.bf-img { width: 100%; height: auto; filter: drop-shadow(0 20px 22px rgba(70, 45, 20, .22)); }
+.bf-plate { filter: drop-shadow(0 20px 22px rgba(70, 45, 20, .22)); }
+.bf-img { width: 100%; height: auto; will-change: transform; }
 .breakfast > .alg-note { margin-top: 50px; }
 
 html[lang="ar"] .bf-title .t1, html[lang="ar"] .bf-title .t2, html[lang="ar"] .bf-title .t3, html[lang="ar"] .bf-tags,
@@ -451,7 +451,7 @@ html[dir="rtl"] .bf-item.i2 .bf-arrow, html[dir="rtl"] .bf-item.i4 .bf-arrow { t
   .bf-grid { grid-template-columns: 1fr; gap: 56px; margin-top: 46px; }
   .bf-item, .bf-item.i2, .bf-item.i4 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); margin-top: 0; gap: 0 12px; }
   .bf-item.i2 .bf-text, .bf-item.i4 .bf-text { order: 0; }
-  .bf-item.i2 .bf-img, .bf-item.i4 .bf-img { order: -1; }
+  .bf-item.i2 .bf-plate, .bf-item.i4 .bf-plate { order: -1; }
   .bf-name { font-size: 30px; }
   .bf-desc { font-size: 17px; }
   .bf-arrow { display: none; }
