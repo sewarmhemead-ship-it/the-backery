@@ -403,7 +403,7 @@ html[lang="ar"] .board-sub { letter-spacing: 0; }
 .bf-name { font-family: var(--hand); font-weight: 400; font-size: clamp(46px, 4.8vw, 76px); line-height: .95; }
 .bf-name .alg { font-family: var(--cond); font-size: 13px; vertical-align: super; }
 .bf-desc { font-family: var(--hand-body); font-size: clamp(21px, 1.9vw, 27px); line-height: 1.25; letter-spacing: .03em; max-width: 19ch; margin-top: 12px; }
-.bf-img { width: 100%; height: auto; aspect-ratio: 3 / 4; object-fit: cover; max-width: 380px; margin-top: auto; border-radius: 22px; box-shadow: 0 20px 34px rgba(70, 45, 20, .22); }
+.bf-img { width: 100%; height: auto; max-width: 340px; margin-top: auto; filter: drop-shadow(0 18px 18px rgba(70, 45, 20, .25)); }
 .bf-desc { margin-bottom: 24px; }
 @media (max-width: 1100px) and (min-width: 861px) { .bf-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 70px; } }
 
