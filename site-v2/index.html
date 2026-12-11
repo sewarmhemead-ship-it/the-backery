@@ -9,7 +9,7 @@
 <link rel="icon" href="assets/img/icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Caveat+Brush&family=Changa:wght@500;600;700;800&family=Montserrat:ital,wght@0,700;0,800;0,900;1,800&family=Patrick+Hand&family=Open+Sans:ital,wdth,wght@0,75..100,400..800;1,75..100,400..800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,800;1,800&family=Caveat+Brush&family=Changa:wght@500;600;700;800&family=Montserrat:ital,wght@0,700;0,800;0,900;1,800&family=Lora:ital,wght@1,500&family=Patrick+Hand&family=Playfair+Display:ital,wght@1,600&family=Open+Sans:ital,wdth,wght@0,75..100,400..800;1,75..100,400..800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/css/style.css">
 <script src="assets/js/boot.js"></script>
 </head>
@@ -64,30 +64,52 @@
     </div>
   </div>
 
-  <!-- FRÜHSTÜCK: handgeschrieben wie der Screen an der Theke -->
+  <!-- FRÜHSTÜCK: wie die Tafel "Unsere Frühstücksvariationen" -->
   <section class="breakfast" id="fruehstueck" data-ground="paper">
     <div class="karte-anchor" id="karte"></div>
-    <h2 class="bf-title"><span class="ticks l" aria-hidden="true"></span><span data-i18n="bfTitle">Breakfast Time</span><span class="ticks r" aria-hidden="true"></span></h2>
+    <header class="bf-head">
+      <h2 class="bf-title"><span class="t1" data-i18n="bfT1">Unsere</span><span class="t2" data-i18n="bfT2">Frühstücks</span><span class="t3" data-i18n="bfT3">variationen</span></h2>
+      <p class="bf-tags" data-i18n="bfTags">Frisch
+Herzhaft
+Süß
+Vielfältig</p>
+    </header>
     <div class="bf-grid">
-      <article class="bf-item tick" data-dish="breakfast-croissant">
-        <h3 class="bf-name"><span data-i18n="nBfCroissant">Croissant</span><span class="alg"></span></h3>
-        <p class="bf-desc" data-i18n="dBfCroissant">Croissant, Butter, Marmelade</p>
-        <img class="bf-img" src="assets/img/bf-croissant.webp" alt="Croissant" width="800" height="800" loading="lazy">
+      <article class="bf-item i1" data-dish="breakfast-croissant">
+        <div class="bf-text">
+          <span class="bf-num">01</span>
+          <h3 class="bf-name"><span data-i18n="nBfCroissant">Französisches Frühstück</span><span class="alg"></span></h3>
+          <p class="bf-desc" data-i18n="dBfCroissant">Croissant mit Marmelade, Honig und Butter</p>
+          <svg class="bf-arrow" viewBox="0 0 120 70" aria-hidden="true"><path d="M6 60 C30 18 70 6 108 22"/><path d="M96 12 L110 23 L94 30"/></svg>
+        </div>
+        <img class="bf-img" src="assets/img/bf-croissant.webp" alt="Französisches Frühstück" width="900" height="900" loading="lazy">
       </article>
-      <article class="bf-item" data-dish="bakery-breakfast">
-        <h3 class="bf-name"><span data-i18n="nBfBakery">Bakery Breakfast</span><span class="alg"></span></h3>
-        <p class="bf-desc" data-i18n="dBfBakery">mit Kräuteraufstrich, Schinken, italienischer Salami, Gouda, Camembert, Gebäck</p>
-        <img class="bf-img" src="assets/img/bf-platte.webp" alt="Bakery Breakfast" width="800" height="800" loading="lazy">
+      <article class="bf-item i2" data-dish="joghurt-granola">
+        <div class="bf-text">
+          <span class="bf-num">02</span>
+          <h3 class="bf-name"><span data-i18n="nBfYog">Joghurt Bowl</span><span class="alg"></span></h3>
+          <p class="bf-desc" data-i18n="dBfYog">Naturjoghurt mit Granola und frischen Früchten</p>
+          <svg class="bf-arrow" viewBox="0 0 120 70" aria-hidden="true"><path d="M6 60 C30 18 70 6 108 22"/><path d="M96 12 L110 23 L94 30"/></svg>
+        </div>
+        <img class="bf-img" src="assets/img/bf-joghurt.webp" alt="Joghurt Bowl" width="900" height="900" loading="lazy">
       </article>
-      <article class="bf-item tick" data-dish="scramble-eggs">
-        <h3 class="bf-name"><span data-i18n="nBfEggs">Scramble Eggs</span><span class="alg"></span></h3>
-        <p class="bf-desc" data-i18n="dBfEggs">mit Gebäck</p>
-        <img class="bf-img" src="assets/img/bf-eggs.webp" alt="Scramble Eggs" width="800" height="800" loading="lazy">
+      <article class="bf-item i3" data-dish="scramble-eggs">
+        <div class="bf-text">
+          <span class="bf-num">03</span>
+          <h3 class="bf-name"><span data-i18n="nBfEggs">Rührei Klassik</span><span class="alg"></span></h3>
+          <p class="bf-desc" data-i18n="dBfEggs">Cremiges Rührei mit frischem Schnittlauch</p>
+          <svg class="bf-arrow" viewBox="0 0 120 70" aria-hidden="true"><path d="M6 60 C30 18 70 6 108 22"/><path d="M96 12 L110 23 L94 30"/></svg>
+        </div>
+        <img class="bf-img" src="assets/img/bf-eggs.webp" alt="Rührei Klassik" width="900" height="900" loading="lazy">
       </article>
-      <article class="bf-item" data-dish="joghurt-granola">
-        <h3 class="bf-name"><span data-i18n="nBfYog">Joghurt Granola</span><span class="alg"></span></h3>
-        <p class="bf-desc" data-i18n="dBfYog">mit Granola, frischem Obst und Dattel</p>
-        <img class="bf-img" src="assets/img/bf-joghurt.webp" alt="Joghurt Granola" width="800" height="800" loading="lazy">
+      <article class="bf-item i4" data-dish="bakery-breakfast">
+        <div class="bf-text">
+          <span class="bf-num">04</span>
+          <h3 class="bf-name"><span data-i18n="nBfBakery">Herzhaftes Frühstück</span><span class="alg"></span></h3>
+          <p class="bf-desc" data-i18n="dBfBakery">Auswahl an Wurst und Käse mit Frischkäse, frischem Salat und Früchten</p>
+          <svg class="bf-arrow" viewBox="0 0 120 70" aria-hidden="true"><path d="M6 60 C30 18 70 6 108 22"/><path d="M96 12 L110 23 L94 30"/></svg>
+        </div>
+        <img class="bf-img" src="assets/img/bf-platte.webp" alt="Herzhaftes Frühstück" width="900" height="900" loading="lazy">
       </article>
     </div>
     <p class="alg-note center"><a href="#allergene" data-i18n="algLink">Allergene · Info</a></p>

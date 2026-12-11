@@ -18,10 +18,10 @@
    وبيضل مكتوب "المعلومات عند الكاونتر"، وهاد مسموح قانونياً. ***
    ============================================================ */
 const ALLERGENS = {
-  "breakfast-croissant": "",         // Croissant (Frühstück)
-  "bakery-breakfast": "",            // Bakery Breakfast
-  "scramble-eggs": "",               // Scramble Eggs
-  "joghurt-granola": "",             // Joghurt Granola
+  "breakfast-croissant": "",         // Französisches Frühstück
+  "bakery-breakfast": "",            // Herzhaftes Frühstück
+  "scramble-eggs": "",               // Rührei Klassik
+  "joghurt-granola": "",             // Joghurt Bowl
   "korean-fried-chicken-bowl": "",   // Korean Fried Chicken Bowl
   "caesar-bowl": "",                 // Caesar Bowl
   "oriental-bowl": "",               // Oriental Bowl
