@@ -9,7 +9,7 @@
 <link rel="icon" href="assets/img/icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Changa:wght@500;600;700;800&family=Open+Sans:ital,wdth,wght@0,75..100,400..800;1,75..100,400..800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Caveat+Brush&family=Changa:wght@500;600;700;800&family=Montserrat:ital,wght@0,700;0,800;0,900;1,800&family=Patrick+Hand&family=Open+Sans:ital,wdth,wght@0,75..100,400..800;1,75..100,400..800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/css/style.css">
 <script src="assets/js/boot.js"></script>
 </head>
@@ -31,6 +31,7 @@
     <span class="sr" data-i18n="menuOpen">Menü öffnen</span>
   </button>
   <nav class="nav-links" id="nav-links" aria-label="Hauptmenü">
+    <a href="#fruehstueck" data-i18n="navBreakfast">Frühstück</a>
     <a href="#bowls" data-i18n="navBowls">Bowls</a>
     <a href="#pasta" data-i18n="navPasta">Pasta</a>
     <a href="#ofen" data-i18n="navOven">Ofen</a>
@@ -63,38 +64,36 @@
     </div>
   </div>
 
-  <!-- BOWLS -->
-  <section class="bowls" id="bowls" data-ground="blush">
+  <!-- FRÜHSTÜCK: handgeschrieben wie der Screen an der Theke -->
+  <section class="breakfast" id="fruehstueck" data-ground="paper">
     <div class="karte-anchor" id="karte"></div>
+    <h2 class="bf-title"><span class="ticks l" aria-hidden="true"></span><span data-i18n="bfTitle">Breakfast Time</span><span class="ticks r" aria-hidden="true"></span></h2>
+    <div class="bf-grid">
+      <article class="bf-item tick" data-dish="breakfast-croissant">
+        <h3 class="bf-name"><span data-i18n="nBfCroissant">Croissant</span><span class="alg"></span></h3>
+        <p class="bf-desc" data-i18n="dBfCroissant">Croissant, Butter, Marmelade</p>
+        <img class="bf-img" src="assets/img/bf-croissant.webp" alt="" width="640" height="440" loading="lazy">
+      </article>
+      <article class="bf-item" data-dish="bakery-breakfast">
+        <h3 class="bf-name"><span data-i18n="nBfBakery">Bakery Breakfast</span><span class="alg"></span></h3>
+        <p class="bf-desc" data-i18n="dBfBakery">mit Kräuteraufstrich, Schinken, italienischer Salami, Gouda, Camembert, Gebäck</p>
+        <img class="bf-img" src="assets/img/bf-platte.webp" alt="" width="640" height="440" loading="lazy">
+      </article>
+      <article class="bf-item tick" data-dish="scramble-eggs">
+        <h3 class="bf-name"><span data-i18n="nBfEggs">Scramble Eggs</span><span class="alg"></span></h3>
+        <p class="bf-desc" data-i18n="dBfEggs">mit Gebäck</p>
+        <img class="bf-img" src="assets/img/bf-eggs.webp" alt="" width="640" height="440" loading="lazy">
+      </article>
+    </div>
+    <p class="alg-note center"><a href="#allergene" data-i18n="algLink">Allergene · Info</a></p>
+  </section>
+
+  <!-- BOWLS: wie die Screens im Laden -->
+  <section class="bowls" id="bowls" data-ground="blush">
     <div class="bowls-copy">
       <p class="eyebrow" data-i18n="bowlsEyebrow">Mo bis Sa, 11 bis 17 Uhr</p>
       <h2 class="display">Poke<br>Bowls</h2>
       <p class="lead" data-i18n="bowlsLead">Jasminreis, Quinoa und Salat als Basis. Toppings und Greens wählst du selbst.</p>
-
-      <ul class="menu">
-        <li class="photo" data-dish="oriental-bowl"><button class="thumb" type="button" data-plate="assets/img/plate-oriental.webp" aria-label="Foto: Oriental Bowl"><img src="assets/img/plate-oriental.webp" alt="" width="84" height="84"></button><div class="item"><div class="row"><span class="name">Oriental Bowl</span><span class="alg"></span><span class="dots"></span><span class="price">12,90</span></div>
-            <p class="desc" data-i18n="dOriental">Kichererbsen, Edamame, knusprige Falafel</p></div></li>
-        <li class="photo" data-dish="korean-paprika-chicken-bowl"><button class="thumb" type="button" data-plate="assets/img/plate-korean.webp" aria-label="Foto: Korean Paprika Chicken Bowl"><img src="assets/img/plate-korean.webp" alt="" width="84" height="84"></button><div class="item"><div class="row"><span class="name">Korean Paprika Chicken Bowl</span><span class="alg"></span><span class="dots"></span><span class="price">13,90</span></div>
-            <p class="desc" data-i18n="dKorean">Knuspriges Hühnchen, Paprika-Glaze, Edamame</p></div></li>
-        <li class="photo" data-dish="the-tuna-bowl"><button class="thumb" type="button" data-plate="assets/img/plate-bowl.webp" aria-label="Foto: The Tuna Bowl"><img src="assets/img/plate-bowl.webp" alt="" width="84" height="84"></button><div class="item"><div class="row"><span class="name">The Tuna Bowl</span><span class="alg"></span><span class="dots"></span><span class="price">14,90</span></div>
-            <p class="desc" data-i18n="dTuna">Thunfisch, Avocado Cream, Ingwer</p></div></li>
-        <li data-dish="caesar-chicken-bowl"><div class="row"><span class="name">Caesar Chicken Bowl</span><span class="alg"></span><span class="dots"></span><span class="price">13,90</span></div>
-            <p class="desc" data-i18n="dCaesar">Hühnchen, Mais, Rote Bete</p></li>
-        <li data-dish="your-signature-bowl"><div class="row"><span class="name">Your Signature Bowl</span><span class="alg"></span><span class="dots"></span><span class="price">14,90</span></div>
-            <p class="desc" data-i18n="dSignature">Aus den Specials selbst zusammengestellt</p></li>
-      </ul>
-
-      <h3 class="sub-display" data-i18n="hotTitle">Hot Bowls</h3>
-      <ul class="menu">
-        <li data-dish="linseneintopf"><div class="row"><span class="name" data-i18n="nLentil">Linseneintopf</span><span class="alg"></span><span class="dots"></span><span class="price">11,40</span></div>
-            <p class="desc" data-i18n="dLentil">Orientalisch, Marokko-Style, Süßkartoffel · vegan</p></li>
-        <li data-dish="yellow-chicken-curry"><div class="row"><span class="name">Yellow Chicken Curry</span><span class="alg"></span><span class="dots"></span><span class="price">12,90</span></div>
-            <p class="desc" data-i18n="dCurry">Thai Style · scharf</p></li>
-        <li data-dish="butter-chicken"><div class="row"><span class="name">Butter Chicken</span><span class="alg"></span><span class="dots"></span><span class="price">12,90</span></div>
-            <p class="desc" data-i18n="dButter">India Style</p></li>
-      </ul>
-      <p class="fine" data-i18n="hotNote">Alle Hot Bowls mit Reis oder Quinoa.</p>
-      <p class="alg-note"><a href="#allergene" data-i18n="algLink">Allergene · Info</a></p>
     </div>
 
     <div class="bowls-visual" aria-hidden="true">
@@ -102,8 +101,76 @@
       <img class="float f1" data-float="-0.25" src="assets/img/corn.webp" alt="">
       <img class="float f2" data-float="0.18" src="assets/img/edamame.webp" alt="">
       <img class="float f3" data-float="-0.12" src="assets/img/falafel.webp" alt="">
-      <img class="float f4" data-float="0.3" src="assets/img/tuna.webp" alt="">
     </div>
+
+    <div class="boards">
+      <article class="board c-navy" data-dish="korean-fried-chicken-bowl">
+        <p class="board-new">New</p>
+        <h3 class="board-name"><span class="small">Korean Fried Chicken</span> Bowl<span class="alg"></span></h3>
+        <img class="board-img" src="assets/img/poke-korean.webp" alt="Korean Fried Chicken Bowl" width="480" height="480" loading="lazy">
+        <p class="board-desc" data-i18n="dKorean">Korean-style chicken.
+Rice. Coleslaw.
+Fresh salad. Cucumber.</p>
+      </article>
+      <article class="board c-olive" data-dish="caesar-bowl">
+        <p class="board-new">New</p>
+        <h3 class="board-name"><span class="small">Caesar</span> Bowl<span class="alg"></span></h3>
+        <img class="board-img" src="assets/img/poke-caesar.webp" alt="Caesar Bowl" width="480" height="480" loading="lazy">
+        <p class="board-desc" data-i18n="dCaesar">Grilled chicken.
+Rice. Beetroot.
+Sweet corn. Fresh salad.
+Caesar dressing.</p>
+      </article>
+      <article class="board c-brown" data-dish="oriental-bowl">
+        <p class="board-new">New</p>
+        <h3 class="board-name"><span class="small">Oriental</span> Bowl<span class="alg"></span></h3>
+        <img class="board-img" src="assets/img/poke-oriental.webp" alt="Oriental Bowl" width="480" height="480" loading="lazy">
+        <p class="board-desc" data-i18n="dOriental">Crispy falafel.
+Rice. Chickpeas.
+Quinoa. Fresh salad.
+Oriental flavours.</p>
+      </article>
+    </div>
+
+    <ul class="menu bowls-more">
+      <li data-dish="the-tuna-bowl"><div class="row"><span class="name">The Tuna Bowl</span><span class="alg"></span></div>
+          <p class="desc" data-i18n="dTuna">Thunfisch, Avocado Cream, Ingwer</p></li>
+      <li data-dish="your-signature-bowl"><div class="row"><span class="name">Your Signature Bowl</span><span class="alg"></span></div>
+          <p class="desc" data-i18n="dSignature">Aus den Specials selbst zusammengestellt</p></li>
+    </ul>
+
+    <h3 class="display boards-title" data-i18n="hotTitle">Hot Bowls</h3>
+    <div class="boards">
+      <article class="board hot c-red" data-dish="linseneintopf">
+        <p class="board-hot"><svg class="steam" viewBox="0 0 30 24" aria-hidden="true"><path d="M8 22c-4-4 4-7 0-11s4-7 0-10M15 22c-4-4 4-7 0-11s4-7 0-10M22 22c-4-4 4-7 0-11s4-7 0-10"/></svg><span>Hot Bowl</span></p>
+        <h3 class="board-name"><span data-i18n="nLentil">Orientaler Linseneintopf</span><span class="alg"></span></h3>
+        <p class="board-sub" data-i18n="sLentil">Marokkaner Style</p>
+        <img class="board-img" src="assets/img/hot-linsen.webp" alt="" width="480" height="480" loading="lazy">
+        <p class="board-desc" data-i18n="dLentil">Linsen, Süßkartoffeln.
+Aromatische Gewürze.
+Marokkanische Aromen.</p>
+      </article>
+      <article class="board hot c-green" data-dish="yellow-chicken-curry">
+        <p class="board-hot"><svg class="steam" viewBox="0 0 30 24" aria-hidden="true"><path d="M8 22c-4-4 4-7 0-11s4-7 0-10M15 22c-4-4 4-7 0-11s4-7 0-10M22 22c-4-4 4-7 0-11s4-7 0-10"/></svg><span>Hot Bowl</span></p>
+        <h3 class="board-name"><span data-i18n="nCurry">Yellow Grand Chicken Curry</span><span class="alg"></span></h3>
+        <p class="board-sub" data-i18n="sCurry">Thai-Style &amp; Spicy</p>
+        <img class="board-img" src="assets/img/hot-curry.webp" alt="" width="480" height="480" loading="lazy">
+        <p class="board-desc" data-i18n="dCurry">Zartes Hähnchen.
+Thai-gelbes Curry.
+Kokosmilch. Pikant-scharf.</p>
+      </article>
+      <article class="board hot c-blue" data-dish="butter-chicken">
+        <p class="board-hot"><svg class="steam" viewBox="0 0 30 24" aria-hidden="true"><path d="M8 22c-4-4 4-7 0-11s4-7 0-10M15 22c-4-4 4-7 0-11s4-7 0-10M22 22c-4-4 4-7 0-11s4-7 0-10"/></svg><span>Hot Bowl</span></p>
+        <h3 class="board-name"><span data-i18n="nButter">Indisches Butter Chicken</span><span class="alg"></span></h3>
+        <p class="board-sub" data-i18n="sButter">Indian Style</p>
+        <img class="board-img" src="assets/img/hot-butter.webp" alt="" width="480" height="480" loading="lazy">
+        <p class="board-desc" data-i18n="dButter">Zartes Hähnchen.
+Cremige Tomatensauce.
+Indische Gewürze.</p>
+      </article>
+    </div>
+    <p class="fine" data-i18n="hotNote">Alle Hot Bowls mit Reis oder Quinoa.</p>
+    <p class="alg-note"><a href="#allergene" data-i18n="algLink">Allergene · Info</a></p>
   </section>
 
   <!-- PASTA: das Instagram-Format als Sektion -->
@@ -113,12 +180,10 @@
     <div class="pasta-plates">
       <figure class="pp">
         <img class="plate spin" data-spin="0.07" src="assets/img/plate-lasagna.webp" alt="Lasagna Spinaci">
-        <span class="sticker">11,90<small>€</small></span>
         <figcaption data-dish="lasagna-spinaci"><b>Lasagna Spinaci<span class="alg"></span></b><span data-i18n="dLasagna">Spinat, Ricotta, Tomatensauce, Mozzarella</span></figcaption>
       </figure>
       <figure class="pp">
         <img class="plate spin" data-spin="-0.06" src="assets/img/plate-pasta.webp" alt="Pasta Bolognese">
-        <span class="sticker">11,90<small>€</small></span>
         <figcaption data-dish="pasta-bolognese"><b>Pasta Bolognese<span class="alg"></span></b><span data-i18n="dBolo">Spaghetti, Rinderragù, Parmesan, Basilikum</span></figcaption>
       </figure>
     </div>
@@ -143,28 +208,28 @@
     </div>
     <div class="brews-cols">
       <ul class="menu">
-        <li data-dish="espresso"><div class="row"><span class="name">Espresso</span><span class="alg"></span><span class="dots"></span><span class="price">3,90</span></div></li>
-        <li data-dish="espresso-doppio"><div class="row"><span class="name">Espresso Doppio</span><span class="alg"></span><span class="dots"></span><span class="price">4,90</span></div></li>
-        <li data-dish="espresso-macchiato"><div class="row"><span class="name">Espresso Macchiato</span><span class="alg"></span><span class="dots"></span><span class="price">4,40</span></div></li>
-        <li data-dish="verlaengerter-lungo"><div class="row"><span class="name">Verlängerter / Lungo</span><span class="alg"></span><span class="dots"></span><span class="price">4,60 <em>L</em> 5,90</span></div></li>
-        <li data-dish="cappuccino"><div class="row"><span class="name">Cappuccino</span><span class="alg"></span><span class="dots"></span><span class="price">4,90 <em>L</em> 5,90</span></div></li>
-        <li data-dish="flat-white"><div class="row"><span class="name">Flat White</span><span class="alg"></span><span class="dots"></span><span class="price">5,40</span></div></li>
-        <li data-dish="latte-macchiato"><div class="row"><span class="name">Latte Macchiato</span><span class="alg"></span><span class="dots"></span><span class="price">5,80</span></div></li>
-        <li data-dish="heisse-schokolade"><div class="row"><span class="name" data-i18n="nChoc">Heiße Schokolade</span><span class="alg"></span><span class="dots"></span><span class="price">5,80</span></div></li>
-        <li data-dish="tee"><div class="row"><span class="name" data-i18n="nTea">Tee</span><span class="alg"></span><span class="dots"></span><span class="price">4,90</span></div></li>
+        <li data-dish="espresso"><div class="row"><span class="name">Espresso</span><span class="alg"></span></div></li>
+        <li data-dish="espresso-doppio"><div class="row"><span class="name">Espresso Doppio</span><span class="alg"></span></div></li>
+        <li data-dish="espresso-macchiato"><div class="row"><span class="name">Espresso Macchiato</span><span class="alg"></span></div></li>
+        <li data-dish="verlaengerter-lungo"><div class="row"><span class="name">Verlängerter / Lungo</span><span class="alg"></span></div></li>
+        <li data-dish="cappuccino"><div class="row"><span class="name">Cappuccino</span><span class="alg"></span></div></li>
+        <li data-dish="flat-white"><div class="row"><span class="name">Flat White</span><span class="alg"></span></div></li>
+        <li data-dish="latte-macchiato"><div class="row"><span class="name">Latte Macchiato</span><span class="alg"></span></div></li>
+        <li data-dish="heisse-schokolade"><div class="row"><span class="name" data-i18n="nChoc">Heiße Schokolade</span><span class="alg"></span></div></li>
+        <li data-dish="tee"><div class="row"><span class="name" data-i18n="nTea">Tee</span><span class="alg"></span></div></li>
       </ul>
       <div>
         <h3 class="sub-display">Specials</h3>
         <ul class="menu">
-          <li data-dish="chai-latte"><div class="row"><span class="name">Chai Latte</span><span class="alg"></span><span class="dots"></span><span class="price">5,80</span></div></li>
-          <li data-dish="spicy-pumpkin-latte"><div class="row"><span class="name">Spicy Pumpkin Latte</span><span class="alg"></span><span class="dots"></span><span class="price">5,80</span></div></li>
-          <li data-dish="marshmallow-latte"><div class="row"><span class="name">Marshmallow Latte</span><span class="alg"></span><span class="dots"></span><span class="price">5,80</span></div></li>
-          <li data-dish="cinnamon-roll-latte"><div class="row"><span class="name">Cinnamon Roll Latte</span><span class="alg"></span><span class="dots"></span><span class="price">5,80</span></div></li>
+          <li data-dish="chai-latte"><div class="row"><span class="name">Chai Latte</span><span class="alg"></span></div></li>
+          <li data-dish="spicy-pumpkin-latte"><div class="row"><span class="name">Spicy Pumpkin Latte</span><span class="alg"></span></div></li>
+          <li data-dish="marshmallow-latte"><div class="row"><span class="name">Marshmallow Latte</span><span class="alg"></span></div></li>
+          <li data-dish="cinnamon-roll-latte"><div class="row"><span class="name">Cinnamon Roll Latte</span><span class="alg"></span></div></li>
         </ul>
         <h3 class="sub-display">All I need is Matcha</h3>
         <ul class="menu">
-          <li data-dish="matcha-latte"><div class="row"><span class="name">Matcha Latte</span><span class="alg"></span><span class="dots"></span><span class="price">5,90</span></div></li>
-          <li data-dish="strawberry-matcha-latte"><div class="row"><span class="name">Strawberry Matcha Latte</span><span class="alg"></span><span class="dots"></span><span class="price">6,40</span></div></li>
+          <li data-dish="matcha-latte"><div class="row"><span class="name">Matcha Latte</span><span class="alg"></span></div></li>
+          <li data-dish="strawberry-matcha-latte"><div class="row"><span class="name">Strawberry Matcha Latte</span><span class="alg"></span></div></li>
         </ul>
         <p class="fine" data-i18n="iced">Alle Specials gibt es auch iced.</p>
       <p class="alg-note"><a href="#allergene" data-i18n="algLink">Allergene · Info</a></p>
@@ -172,7 +237,7 @@
     </div>
     <figure class="season">
       <img src="assets/img/pumpkin-latte.webp" alt="Spicy Pumpkin Latte" data-float="-0.12">
-      <figcaption><span class="eyebrow" data-i18n="seasonEyebrow">Nur im Herbst</span><b>Spicy Pumpkin Latte</b><span class="price">5,80</span></figcaption>
+      <figcaption><span class="eyebrow" data-i18n="seasonEyebrow">Nur im Herbst</span><b>Spicy Pumpkin Latte</b></figcaption>
     </figure>
   </section>
 

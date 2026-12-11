@@ -18,14 +18,17 @@
    وبيضل مكتوب "المعلومات عند الكاونتر"، وهاد مسموح قانونياً. ***
    ============================================================ */
 const ALLERGENS = {
+  "breakfast-croissant": "",         // Croissant (Frühstück)
+  "bakery-breakfast": "",            // Bakery Breakfast
+  "scramble-eggs": "",               // Scramble Eggs
+  "korean-fried-chicken-bowl": "",   // Korean Fried Chicken Bowl
+  "caesar-bowl": "",                 // Caesar Bowl
   "oriental-bowl": "",               // Oriental Bowl
-  "korean-paprika-chicken-bowl": "",  // Korean Paprika Chicken Bowl
   "the-tuna-bowl": "",               // The Tuna Bowl
-  "caesar-chicken-bowl": "",         // Caesar Chicken Bowl
   "your-signature-bowl": "",         // Your Signature Bowl
-  "linseneintopf": "",               // Linseneintopf
-  "yellow-chicken-curry": "",        // Yellow Chicken Curry
-  "butter-chicken": "",              // Butter Chicken
+  "linseneintopf": "",               // Orientaler Linseneintopf
+  "yellow-chicken-curry": "",        // Yellow Grand Chicken Curry
+  "butter-chicken": "",              // Indisches Butter Chicken
   "espresso": "",                    // Espresso
   "espresso-doppio": "",             // Espresso Doppio
   "espresso-macchiato": "",          // Espresso Macchiato
