@@ -460,3 +460,26 @@ html[dir="rtl"] .bf-item.i2 .bf-arrow, html[dir="rtl"] .bf-item.i4 .bf-arrow { t
   .bf-item, .bf-item.i2, .bf-item.i4 { grid-template-columns: minmax(0, .9fr) minmax(0, 1fr); }
   .bf-name { font-size: 26px; }
 }
+
+/* ---------- BOWLS + HOT BOWLS: wie die Pasta-Sektion ---------- */
+.bowls, .hot { display: block; padding: 140px var(--gutter) 150px; overflow: hidden; }
+.bowl-word { font-family: var(--display); font-weight: 800; text-align: center; text-transform: uppercase; line-height: .8; letter-spacing: -.02em;
+  font-size: clamp(110px, 22vw, 340px); margin-top: 18px; }
+.bowl-word small { display: block; font-weight: 700; font-size: .3em; letter-spacing: .06em; line-height: 1; margin-bottom: .08em; }
+.bowl-plates { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4vw; max-width: 1240px; margin: -10vw auto 0; position: relative; }
+.bp { position: relative; text-align: center; }
+.bp:nth-child(2) { margin-top: 9vw; }
+.bp .plate { width: 100%; height: auto; aspect-ratio: 1; filter: drop-shadow(14px 26px 26px rgba(0, 0, 45, .32)); }
+.bp .sticker { top: 4%; right: 2%; width: clamp(72px, 7vw, 108px); font-size: clamp(20px, 2vw, 30px); text-transform: uppercase; }
+.hot .bp .sticker { background: var(--blush); color: var(--burgundy); }
+.bp figcaption { margin-top: 16px; }
+.bp-sub { display: block; font-stretch: 75%; font-weight: 700; font-size: 14px; letter-spacing: 3px; text-transform: uppercase; color: var(--accent); margin-bottom: 4px; }
+.bp figcaption b { display: block; font-family: var(--display); font-weight: 700; font-size: clamp(24px, 2.3vw, 34px); line-height: 1.05; text-transform: uppercase; }
+.bp-desc { display: block; max-width: 30ch; margin: 8px auto 0; opacity: .85; font-size: 17px; line-height: 1.4; }
+.bowls > .alg-note, .hot > .alg-note { margin-top: 50px; }
+@media (max-width: 860px) {
+  .bowl-plates { grid-template-columns: 1fr; gap: 64px; margin-top: -8vw; }
+  .bp:nth-child(2) { margin-top: 0; }
+  .bp .plate { width: 78%; margin-inline: auto; }
+  .bp .sticker { right: 6%; }
+}
