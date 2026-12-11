@@ -483,3 +483,25 @@ html[dir="rtl"] .bf-item.i2 .bf-arrow, html[dir="rtl"] .bf-item.i4 .bf-arrow { t
   .bp .plate { width: 78%; margin-inline: auto; }
   .bp .sticker { right: 6%; }
 }
+
+/* ---------- Bewegung pro Sektion: Pasta dreht sich, Bowls werden serviert, Hot Bowls dampfen ---------- */
+.reveal-ready .bp { opacity: 0; transform: translateY(90px) rotate(-5deg) scale(.9);
+  transition: opacity .6s ease, transform .9s cubic-bezier(.2, 1.35, .4, 1); }
+.reveal-ready .bp.in { opacity: 1; transform: none; }
+.reveal-ready .bp .sticker { transform: scale(0) rotate(-60deg); transition: transform .5s cubic-bezier(.3, 1.8, .5, 1) .45s; }
+.reveal-ready .bp.in .sticker { transform: scale(1) rotate(-12deg); }
+
+.hot .bp { isolation: isolate; }
+.steam-fx { position: absolute; left: 50%; top: 6%; width: 50%; height: 40%; transform: translateX(-50%); pointer-events: none; z-index: 2; }
+.steam-fx i { position: absolute; bottom: 0; width: 32%; height: 80%; border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(255, 255, 255, .8), rgba(255, 255, 255, 0) 70%);
+  filter: blur(7px); opacity: 0; animation: steam 3.6s ease-out infinite; }
+.steam-fx i:nth-child(1) { left: 14%; animation-delay: 0s; }
+.steam-fx i:nth-child(2) { left: 40%; animation-delay: 1.2s; }
+.steam-fx i:nth-child(3) { left: 64%; animation-delay: 2.4s; }
+@keyframes steam {
+  0%   { transform: translateY(30%) scaleX(.6); opacity: 0; }
+  25%  { opacity: .85; }
+  100% { transform: translateY(-130%) scaleX(1.5) translateX(10%); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .steam-fx { display: none; } }
