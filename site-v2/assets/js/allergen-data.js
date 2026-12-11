@@ -21,6 +21,7 @@ const ALLERGENS = {
   "breakfast-croissant": "",         // Croissant (Frühstück)
   "bakery-breakfast": "",            // Bakery Breakfast
   "scramble-eggs": "",               // Scramble Eggs
+  "joghurt-granola": "",             // Joghurt Granola
   "korean-fried-chicken-bowl": "",   // Korean Fried Chicken Bowl
   "caesar-bowl": "",                 // Caesar Bowl
   "oriental-bowl": "",               // Oriental Bowl

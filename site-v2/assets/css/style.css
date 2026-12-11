@@ -398,12 +398,14 @@ html[lang="ar"] .board-sub { letter-spacing: 0; }
 .ticks { width: .55em; aspect-ratio: 1; flex: none;
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cg stroke='%231E1A17' stroke-width='3.4' stroke-linecap='round'%3E%3Cpath d='M30 6 L36 15'/%3E%3Cpath d='M17 18 L34 22'/%3E%3Cpath d='M22 34 L35 30'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat; }
 .ticks.l { transform: scaleX(-1); }
-.bf-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4vw; max-width: 1220px; margin: 70px auto 0; }
+.bf-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(20px, 2.6vw, 40px); max-width: 1320px; margin: 70px auto 0; }
 .bf-item { display: flex; flex-direction: column; align-items: center; text-align: center; }
 .bf-name { font-family: var(--hand); font-weight: 400; font-size: clamp(46px, 4.8vw, 76px); line-height: .95; }
 .bf-name .alg { font-family: var(--cond); font-size: 13px; vertical-align: super; }
 .bf-desc { font-family: var(--hand-body); font-size: clamp(21px, 1.9vw, 27px); line-height: 1.25; letter-spacing: .03em; max-width: 19ch; margin-top: 12px; }
-.bf-img { width: 100%; height: auto; max-width: 380px; margin-top: auto; padding-top: 28px; filter: drop-shadow(0 18px 18px rgba(70, 45, 20, .22)); }
+.bf-img { width: 100%; height: auto; aspect-ratio: 3 / 4; object-fit: cover; max-width: 380px; margin-top: auto; border-radius: 22px; box-shadow: 0 20px 34px rgba(70, 45, 20, .22); }
+.bf-desc { margin-bottom: 24px; }
+@media (max-width: 1100px) and (min-width: 861px) { .bf-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 70px; } }
 
 @media (max-width: 860px) {
   .bowls .plate-wrap { width: min(300px, 70%); margin-top: 30px; }
@@ -421,5 +423,6 @@ html[lang="ar"] .board-sub { letter-spacing: 0; }
   .hot .board-name { font-size: 36px; }
   .boards-title { margin-top: 80px; }
   .bf-grid { grid-template-columns: 1fr; gap: 64px; margin-top: 50px; }
-  .bf-img { max-width: 320px; }
+  .bf-img { max-width: 340px; }
 }
+.breakfast > .alg-note { margin-top: 56px; }

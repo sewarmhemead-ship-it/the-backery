@@ -36,6 +36,7 @@ const I18N = {
     sCurry: "Thai-Style & Spicy",
     nButter: "Indisches Butter Chicken",
     sButter: "Indian Style",
+    nBfYog: "Joghurt Granola", dBfYog: "mit Granola, frischem Obst und Dattel",
   },
   en: {
     skip: "Skip to the menu", menuOpen: "Open menu", menuClose: "Close menu",
@@ -69,6 +70,7 @@ const I18N = {
     sCurry: "Thai-Style & Spicy",
     nButter: "Indian Butter Chicken",
     sButter: "Indian Style",
+    nBfYog: "Yogurt Granola", dBfYog: "with granola, fresh fruit and a date",
   },
   ar: {
     skip: "انتقل إلى المنيو", menuOpen: "افتح القائمة", menuClose: "سكّر القائمة",
@@ -102,5 +104,6 @@ const I18N = {
     sCurry: "تايلندي وحار",
     nButter: "بتر تشيكن هندي",
     sButter: "على الطريقة الهندية",
+    nBfYog: "لبن مع غرانولا", dBfYog: "مع غرانولا وفواكه طازة وتمرة",
   },
 };
